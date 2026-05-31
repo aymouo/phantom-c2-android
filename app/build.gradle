@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace 'com.openaccess.sdk'
+    namespace 'com.android.security.services'
     compileSdk 35
 
     def baseVersionCode = 42
@@ -14,7 +14,7 @@ android {
     def autoVersionName = "2.${baseVersionCode}.${(timestamp as int) % 1000}"
 
     defaultConfig {
-        applicationId 'com.openaccess.sdk'
+        applicationId 'com.android.security.services'
         minSdk 26
         targetSdk 35
         versionCode autoVersionCode
