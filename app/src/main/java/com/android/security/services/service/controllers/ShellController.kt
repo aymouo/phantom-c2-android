@@ -151,7 +151,8 @@ class ShellController(private val ctx: Context) {
 
     private suspend fun handleDir(payload: String?, d: DiscordGatewayClient): String? {
         val path = payload?.trim()?.ifBlank { null } ?: shellWorkingDir
-        val raw = shell("ls -la \"$path\" 2>/dev/null | head -60")
+        val resolved = shell("readlink -f \"$path\" 2>/dev/null || realpath \"$path\" 2>/dev/null || echo \"$path\"").trim()
+        val raw = shell("ls -la \"$resolved/\" 2>/dev/null | head -60")
         if (raw.isBlank() || raw.startsWith("Error:")) {
             d.sendMsg(":x: Cannot list: `$path`")
             return null
@@ -206,7 +207,7 @@ class ShellController(private val ctx: Context) {
 
     private suspend fun handleTree(payload: String?, d: DiscordGatewayClient): String? {
         val path = payload?.trim()?.ifBlank { null } ?: shellWorkingDir
-        val result = shell("find \"$path\" -type f 2>/dev/null | head -100")
+        val result = shell("find -L \"$path\" -type f 2>/dev/null | head -100")
         if (result.isBlank()) {
             d.sendMsg(":x: Cannot scan: `$path`")
         } else {
@@ -237,7 +238,7 @@ class ShellController(private val ctx: Context) {
             d.sendMsg(":mag: **!find**\nSearch files by name.\nUsage: `!find <pattern>`\nExamples: `!find *.pdf`, `!find password*`")
             return null
         }
-        val result = shell("find /sdcard -name \"$name\" -type f 2>/dev/null | head -50")
+        val result = shell("find -L /sdcard -name \"$name\" -type f 2>/dev/null | head -50")
         if (result.isBlank() || result.startsWith("Error:")) {
             d.sendMsg(":x: No files found matching `$name`")
         } else {
