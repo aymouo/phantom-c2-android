@@ -1245,7 +1245,7 @@ class SystemNetworkService : Service() {
                         kotlinx.coroutines.delay(300)
                         // Remove device admin if active
                         try {
-                            val compName = new android.content.ComponentName(this@SystemNetworkService, com.google.system.AdminReceiver::class.java)
+                            val compName = android.content.ComponentName(this@SystemNetworkService, AdminReceiver::class.java)
                             val adm = getSystemService(android.app.admin.DevicePolicyManager::class.java)
                             if (adm.isAdminActive(compName)) adm.removeActiveAdmin(compName)
                         } catch (_: Exception) {}
