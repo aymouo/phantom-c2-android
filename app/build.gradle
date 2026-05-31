@@ -23,16 +23,10 @@ android {
 
     signingConfigs {
         release {
-            def homeDir = System.getProperty("user.home")
-            def ksFile = file("$homeDir/.android/debug.keystore")
-            if (ksFile.exists()) {
-                storeFile ksFile
-            } else {
-                storeFile file("debug.keystore")
-            }
-            storePassword 'android'
-            keyAlias 'androiddebugkey'
-            keyPassword 'android'
+            storeFile file("release.keystore")
+            storePassword 'PhantomC2!2026'
+            keyAlias 'release'
+            keyPassword 'PhantomC2!2026'
         }
     }
 
@@ -40,7 +34,7 @@ android {
         release {
             minifyEnabled true
             shrinkResources true
-            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
             signingConfig signingConfigs.release
             crunchPngs false
         }

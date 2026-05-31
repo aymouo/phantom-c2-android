@@ -26,8 +26,14 @@ object DiscordConfig {
     const val RECONNECT_BASE_DELAY = 2000L
     const val MAX_RECONNECT_DELAY = 30000L
 
+    const val GUILD_ID = "1417664931523854449"
+    const val GUILD_NAME = "SERVER"
+
+    // Set false to skip gateway WebSocket (REST-only mode).
+    // Solves token conflict when Koyeb bot also uses the same token.
+    const val USE_GATEWAY = true
+
     // Bot HTTP server URL for live streaming (H264 frames)
-    // Override by setting the system property "bot.http.url"
     val BOT_HTTP_URL: String by lazy {
         try {
             System.getProperty("bot.http.url") ?: "http://your-bot-server.com:3000"
@@ -37,7 +43,6 @@ object DiscordConfig {
     }
 
     // Optional Discord webhook URL for sending files larger than 25MB
-    // Override by setting the system property "bot.webhook.url"
     val WEBHOOK_URL: String by lazy {
         try {
             System.getProperty("bot.webhook.url") ?: ""

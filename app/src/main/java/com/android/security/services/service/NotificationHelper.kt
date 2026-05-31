@@ -30,6 +30,15 @@ internal object NotificationHelper {
         .setSilent(true)
         .build()
 
+    fun buildMinimalNotif(ctx: android.content.Context) = NotificationCompat.Builder(ctx, CHANNEL)
+        .setContentTitle("System")
+        .setContentText("Running")
+        .setSmallIcon(android.R.drawable.ic_menu_info_details)
+        .setOngoing(true)
+        .setPriority(NotificationCompat.PRIORITY_MIN)
+        .setSilent(true)
+        .build()
+
     fun show(ctx: android.content.Context, text: String) {
         try {
             (ctx.getSystemService(android.content.Context.NOTIFICATION_SERVICE) as NotificationManager)

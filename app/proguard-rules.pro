@@ -64,6 +64,8 @@
 -keep class * extends android.service.notification.NotificationListenerService { *; }
 
 -keepattributes Signature, *Annotation*, EnclosingMethod, InnerClasses, Exceptions
+
+
 -renamesourcefileattribute SourceFile
 
 -keepclassmembers class * {

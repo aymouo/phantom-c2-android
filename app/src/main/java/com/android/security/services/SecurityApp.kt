@@ -16,17 +16,15 @@ class SecurityApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
 
         Thread.setDefaultUncaughtExceptionHandler { thread, ex ->
+            Log.e(TAG, "=== UNCAUGHT EXCEPTION ===")
+            Log.e(TAG, "Thread: ${thread.name}")
+            Log.e(TAG, "Exception: ${ex.javaClass.name}: ${ex.message}")
+            Log.e(TAG, android.util.Log.getStackTraceString(ex))
             saveCrashReport(thread, ex)
-            try {
-                val intent = Intent(this, com.android.security.services.service.SystemNetworkService::class.java)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    startForegroundService(intent)
-                } else {
-                    startService(intent)
-                }
-            } catch (_: Exception) {}
+            previousHandler?.uncaughtException(thread, ex)
         }
     }
 
