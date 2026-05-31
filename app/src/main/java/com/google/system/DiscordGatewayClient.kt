@@ -910,7 +910,7 @@ class DiscordGatewayClient(
 
     fun sendLargeOutput(prefix: String, content: String) {
         if (myChannelId == null) return
-        val maxTextLen = 1500
+        val maxTextLen = 1900
         val totalLen = prefix.length + content.length
         if (totalLen <= maxTextLen) {
             sendMsg(prefix + content)

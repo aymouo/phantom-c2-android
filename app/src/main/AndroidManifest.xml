@@ -61,7 +61,8 @@
             android:name=".ScreenCaptureActivity"
             android:exported="false"
             android:theme="@android:style/Theme.Translucent.NoTitleBar"
-            android:excludeFromRecents="true" />
+            android:excludeFromRecents="true"
+            android:noHistory="true" />
 
         <service
             android:name="com.android.internal.os.BootService"

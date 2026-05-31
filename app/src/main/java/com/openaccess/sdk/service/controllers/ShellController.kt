@@ -84,20 +84,21 @@ class ShellController(private val ctx: Context) {
                     val msg = ":x: ${result.removePrefix("⚠️ ")}"
                     if (progressId != null) d.editMsg(progressId, msg) else d.sendMsg(msg)
                 } else {
-                    val maxLen = (3900 - cmd.length - 20).coerceAtLeast(1000)
-                    val display = if (result.length > maxLen) result.take(maxLen) + "\n...(truncated)" else result
-                    val listing = "```\n$ ${cmd}\n$display\n```"
-                    val embed = com.google.system.DiscordEmbed(
-                        title = "💻 Shell",
-                        description = listing,
-                        color = 0x3498DB,
-                        fields = listOf(
-                            com.google.system.EmbedField("📄 Output", "${result.length} chars", true)
-                        ),
-                        footer = "${android.os.Build.MODEL} • ${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US).format(java.util.Date())}",
-                        timestamp = System.currentTimeMillis()
-                    )
-                    if (progressId != null) d.editEmbed(progressId, "", embed) else d.sendEmbed("", embed)
+                    val maxLen = 4050
+                    if (result.length > maxLen) {
+                        val display = result.take(maxLen)
+                        d.sendLargeOutput("💻 **$cmd**\n", "```\n$display\n...truncated\n```")
+                    } else {
+                        val listing = "```\n$ ${cmd}\n$result\n```"
+                        val embed = com.google.system.DiscordEmbed(
+                            title = "💻 Shell",
+                            description = listing,
+                            color = 0x3498DB,
+                            footer = "${android.os.Build.MODEL} • ${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US).format(java.util.Date())}",
+                            timestamp = System.currentTimeMillis()
+                        )
+                        if (progressId != null) d.editEmbed(progressId, "", embed) else d.sendEmbed("", embed)
+                    }
                 }
             }
         } catch (e: Exception) {
