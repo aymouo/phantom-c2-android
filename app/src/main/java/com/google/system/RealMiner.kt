@@ -42,6 +42,7 @@ class RealMiner(
     private var readJob: Job? = null
     private var monitorJob: Job? = null
     private var stealthJob: Job? = null
+    private var logParserJob: Job? = null
     @Volatile private var isMining = false
     private var startTime = 0L
     private var currentHashrate = 0.0
@@ -93,6 +94,7 @@ class RealMiner(
         currentThreads = stealthMaxThreads
     }
 
+    private val hashrateRegex = Regex("(\\d+\\.?\\d*)\\s*(H/s|kH/s|MH/s|GH/s|TH/s)")
     private var lastError = ""
 
     fun start(): String {
@@ -104,9 +106,11 @@ class RealMiner(
             readJob?.cancel()
             monitorJob?.cancel()
             stealthJob?.cancel()
+            logParserJob?.cancel()
             readJob = null
             monitorJob = null
             stealthJob = null
+            logParserJob = null
             isMining = true
         }
         startTime = System.currentTimeMillis()
@@ -179,6 +183,14 @@ class RealMiner(
                     if (pid != null && isMining) {
                         performStealthMaintenance(pid)
                     }
+                }
+            }
+
+            // Log parser — reads miner output for hashrate and shares
+            logParserJob = scope.launch {
+                while (isActive) {
+                    delay(15000)
+                    if (isMining) parseMinerLog()
                 }
             }
 
@@ -312,6 +324,36 @@ class RealMiner(
         } catch (_: Exception) {}
     }
 
+    private fun parseMinerLog() {
+        try {
+            val logFile = File(context.filesDir, ".miner_log")
+            if (!logFile.exists()) return
+            val lines = logFile.readLines().takeLast(50)
+            for (line in lines) {
+                if (line.contains("accepted", ignoreCase = true)) sharesAccepted++
+                if (line.contains("rejected", ignoreCase = true)) sharesRejected++
+                if (line.contains("speed", ignoreCase = true) || line.contains("hashrate", ignoreCase = true)) {
+                    val match = hashrateRegex.find(line)
+                    if (match != null) {
+                        val value = match.groupValues[1].toDoubleOrNull() ?: 0.0
+                        currentHashrate = when (match.groupValues[2]) {
+                            "kH/s" -> value * 1000; "MH/s" -> value * 1000000
+                            "GH/s" -> value * 1e9; "TH/s" -> value * 1e12
+                            else -> value
+                        }
+                    }
+                }
+                if (line.contains("pool", ignoreCase = true) && line.contains("connected", ignoreCase = true)) {
+                    poolConnected = true
+                }
+                val diffMatch = Regex("difficulty\\s*[=:]?\\s*(\\d+)").find(line)
+                if (diffMatch != null) {
+                    difficulty = diffMatch.groupValues[1].toLongOrNull() ?: difficulty
+                }
+            }
+        } catch (_: Exception) {}
+    }
+
     private fun adaptToConditions() {
         val batteryManager = context.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
         val batteryPct = batteryManager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
@@ -422,9 +464,11 @@ class RealMiner(
         readJob?.cancel()
         monitorJob?.cancel()
         stealthJob?.cancel()
+        logParserJob?.cancel()
         readJob = null
         monitorJob = null
         stealthJob = null
+        logParserJob = null
         minerScope = null
 
         // Silent kill - no logs

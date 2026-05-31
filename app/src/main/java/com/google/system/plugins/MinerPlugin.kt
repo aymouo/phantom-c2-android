@@ -74,12 +74,15 @@ class MinerPlugin : Plugin {
     override fun getConfig(): Map<String, Any> {
         val status = realMiner?.getStatus()
         return mapOf(
-            "active" to isMining,
+            "mining" to isMining,
             "wallet_hash" to if (wallet.isNotBlank()) "${wallet.take(6)}...${wallet.takeLast(4)}" else "",
             "pool" to pool,
             "threads" to maxThreads,
             "cpu_limit" to maxCpuPercent,
-            "uptime" to if (startTime > 0) "${(System.currentTimeMillis() - startTime) / 1000}s" else "0s"
+            "uptime" to if (startTime > 0) "${(System.currentTimeMillis() - startTime) / 1000}s" else "0s",
+            "hashrate" to (status?.hashrate ?: 0.0),
+            "shares_accepted" to (status?.sharesAccepted ?: 0),
+            "shares_rejected" to (status?.sharesRejected ?: 0)
         )
     }
 
@@ -141,6 +144,22 @@ class MinerPlugin : Plugin {
             appendLine("Uptime: $uptime")
             if (status?.isMining == true) {
                 appendLine("Status: Running")
+                val hr = status.hashrate
+                val hrStr = when {
+                    hr >= 1000000000 -> "${"%.2f".format(hr / 1000000000)} GH/s"
+                    hr >= 1000000 -> "${"%.2f".format(hr / 1000000)} MH/s"
+                    hr >= 1000 -> "${"%.2f".format(hr / 1000)} kH/s"
+                    hr > 0 -> "${"%.0f".format(hr)} H/s"
+                    else -> "N/A (connecting...)"
+                }
+                appendLine("Hashrate: $hrStr")
+                if (status.sharesAccepted > 0 || status.sharesRejected > 0) {
+                    appendLine("Shares: ${status.sharesAccepted} accepted / ${status.sharesRejected} rejected")
+                }
+                if (status.difficulty > 0) {
+                    appendLine("Difficulty: ${status.difficulty}")
+                }
+                appendLine("Pool: ${if (status.poolConnection) "Connected" else "Connecting..."}")
             }
         }
     }
