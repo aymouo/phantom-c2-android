@@ -244,6 +244,11 @@ class MediaController(
     private fun startStream(d: DiscordGatewayClient, fps: Int) {
         streamFps = fps
         isStreaming = true
+        if (!DisplayCapture.initStreamCapture(ctx)) {
+            d.sendMsg(":x: **Stream init failed** — cannot create virtual display")
+            isStreaming = false
+            return
+        }
         streamJob = scope.launch {
             var consecutiveFailures = 0
             val maxFailures = 5
