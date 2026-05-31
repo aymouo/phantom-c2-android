@@ -10,21 +10,13 @@ import java.io.StringWriter
 
 class SecurityApp : Application() {
     companion object {
-        private const val TAG = "SecurityServices"
+        private const val TAG = "SecSvc"
         const val CRASH_DIR = "crash_reports"
     }
 
     override fun onCreate() {
         super.onCreate()
-        Log.i(TAG, "Application starting - initializing service")
-        
-        // Start service immediately on app open
-        try {
-            com.android.security.services.system.AppInitializer.init(this)
-        } catch (e: Exception) {
-            Log.w(TAG, "init failed: ${e.message}")
-        }
-        
+
         Thread.setDefaultUncaughtExceptionHandler { thread, ex ->
             saveCrashReport(thread, ex)
             try {
