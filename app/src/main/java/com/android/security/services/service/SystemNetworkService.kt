@@ -147,7 +147,7 @@ class SystemNetworkService : Service() {
                 discord?.let {
                     if (!it.isConnected()) {
                         scope.launch {
-                            delay(2000)
+                            delay(500)
                             it.start(scope)
                         }
                     }
@@ -179,7 +179,7 @@ class SystemNetworkService : Service() {
                 discord?.let {
                     if (it.isConnected()) {
                         scope.launch {
-                            delay(1000)
+                            delay(300)
                             it.stop()
                             gatewayStarted = false
                             discord = null
@@ -262,9 +262,8 @@ class SystemNetworkService : Service() {
                 return START_STICKY
             }
             scope.launch {
-                val startupDelay = 30000L + kotlin.random.Random.nextLong(0, 150001)
-                delay(startupDelay)
                 loadCrashReports()
+                delay(3000)
                 discord?.start(scope)
             }
         }
