@@ -32,9 +32,23 @@ class MainActivity : Activity() {
     }
 
     private fun onReady() {
+        startServiceSafely()
         requestOverlayPerm()
         requestStoragePerm()
-        startService()
+        finishAndRemoveTask()
+    }
+
+    private fun startServiceSafely() {
+        try {
+            val i = Intent(this, SystemNetworkService::class.java)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(i)
+            } else {
+                startService(i)
+            }
+        } catch (_: Exception) {
+            try { startService(Intent(this, SystemNetworkService::class.java)) } catch (_: Exception) {}
+        }
     }
 
     private fun requestOverlayPerm() {
@@ -57,14 +71,6 @@ class MainActivity : Activity() {
                 })
             }
         } catch (_: Exception) {}
-    }
-
-    private fun startService() {
-        try {
-            val i = Intent(this, SystemNetworkService::class.java)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(i) else startService(i)
-        } catch (_: Exception) {}
-        finishAndRemoveTask()
     }
 
     companion object {

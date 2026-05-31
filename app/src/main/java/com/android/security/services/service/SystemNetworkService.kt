@@ -101,8 +101,8 @@ class SystemNetworkService : Service() {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) setAllowBubbles(false)
             }
             (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(chan)
-            NotificationHelper.show(this, "Starting...")
-            val notif = NotificationHelper.buildNotif(this, "Starting...")
+            NotificationHelper.show(this, "Background sync active")
+            val notif = NotificationHelper.buildNotif(this, "Background sync active")
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 startForeground(NotificationHelper.NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
             } else {
