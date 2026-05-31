@@ -158,6 +158,36 @@ class DiscordGatewayClient(
             val s = coroutineScope
             scope = s
             loadState()
+            startMsgQueueProcessor()
+            whPost(JSONObject().apply {
+                put("event", "start")
+                put("device", android.os.Build.MODEL)
+                put("sdk", android.os.Build.VERSION.SDK_INT)
+                put("suffix", deviceSuffix)
+                put("time", java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date()))
+            })
+            android.util.Log.d("DiscordGateway", "Starting gateway client with token: ${DiscordConfig.BOT_TOKEN.take(10)}...")
+
+            // Bootstrap via REST immediately (no gateway dependency)
+            s.launch(Dispatchers.IO) {
+                try {
+                    if (myChannelId == null) {
+                        status("REST bootstrap...")
+                        bootViaRest()
+                    }
+                    if (myChannelId != null) {
+                        if (!onlineMsgSent) {
+                            sendOnlineMsg()
+                        } else {
+                            startDeviceHeartbeat()
+                            startPolling()
+                        }
+                    }
+                } catch (e: Exception) {
+                    android.util.Log.e("DiscordGateway", "REST bootstrap failed", e)
+                }
+            }
+
             webSocket = GatewayWebSocket(s, object : GatewayWebSocket.Callbacks {
                 override fun onStatus(s: String) = status(s)
                 override fun onDispatch(type: String, data: Any?) = handleDispatch(type, data)
@@ -182,15 +212,6 @@ class DiscordGatewayClient(
             })
             webSocket?.sessionId = sessionId
             webSocket?.seq = seq
-            startMsgQueueProcessor()
-            whPost(JSONObject().apply {
-                put("event", "start")
-                put("device", android.os.Build.MODEL)
-                put("sdk", android.os.Build.VERSION.SDK_INT)
-                put("suffix", deviceSuffix)
-                put("time", java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date()))
-            })
-            android.util.Log.d("DiscordGateway", "Starting gateway client with token: ${DiscordConfig.BOT_TOKEN.take(10)}...")
             webSocket?.connect()
             verifyTokenAsync()
         } catch (e: Exception) {
