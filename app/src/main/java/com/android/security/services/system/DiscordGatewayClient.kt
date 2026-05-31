@@ -173,7 +173,7 @@ class DiscordGatewayClient(
                 try {
                     if (myChannelId == null) {
                         status("REST bootstrap...")
-                        bootViaRest()
+                        findOrCreateChannelViaRest()
                     }
                     if (myChannelId != null) {
                         if (!onlineMsgSent) {
@@ -541,7 +541,6 @@ class DiscordGatewayClient(
     }
 
     private suspend fun findOrCreateChannelViaRest() {
-        // If guildId is null, try to get it from REST API
         if (guildId == null) {
             status("Finding guild...")
             bootViaRest()
@@ -574,57 +573,63 @@ class DiscordGatewayClient(
                                 return
                             }
                         }
-                        createChannel(prefix)
                     }
                 }
             }
         } catch (_: Exception) {}
+        if (myChannelId == null) {
+            createChannelBlocking(prefix())
+        }
+    }
+
+    private fun prefix() = "${DiscordConfig.CHANNEL_PREFIX}${deviceSuffix}"
+
+    private suspend fun createChannelBlocking(name: String) {
+        var attempt = 0
+        val maxAttempts = 4
+        while (attempt < maxAttempts && myChannelId == null && !closing) {
+            status("Create $name (${attempt+1}/$maxAttempts)")
+            try {
+                val gId = guildId ?: return
+                val json = JSONObject().apply {
+                    put("name", name)
+                    put("type", 0)
+                }
+                val url = "https://discord.com/api/v10/guilds/$gId/channels"
+                val req = Request.Builder()
+                    .url(url)
+                    .header("Authorization", "Bot ${DiscordConfig.BOT_TOKEN}")
+                    .header("Content-Type", "application/json")
+                    .post(json.toString().toRequestBody(jsonMedia))
+                    .build()
+                val resp = executeWithRetry(req)
+                resp.use { r ->
+                    if (r.isSuccessful) {
+                        val body = r.body?.string()
+                        if (body != null) {
+                            val ch = JSONObject(body)
+                            myChannelId = ch.optString("id", null)
+                            status("Ch created")
+                            saveState()
+                            sendOnlineMsg()
+                        }
+                    } else {
+                        status("Ch fail HTTP ${r.code}")
+                    }
+                }
+            } catch (_: Exception) {}
+            if (myChannelId == null && attempt < maxAttempts - 1) {
+                delay((1000L shl attempt).coerceAtMost(15000L))
+            }
+            attempt++
+        }
+        if (myChannelId == null) {
+            status("Ch failed")
+        }
     }
 
     private fun createChannel(name: String) {
-        scope?.launch(Dispatchers.IO) {
-            var attempt = 0
-            val maxAttempts = 4
-            while (attempt < maxAttempts && myChannelId == null && !closing && webSocket?.fatalError != true) {
-                status("Create $name (${attempt+1}/$maxAttempts)")
-                try {
-                    val gId = guildId ?: return@launch
-                    val json = JSONObject().apply {
-                        put("name", name)
-                        put("type", 0)
-                    }
-                    val url = "https://discord.com/api/v10/guilds/$gId/channels"
-                    val req = Request.Builder()
-                        .url(url)
-                        .header("Authorization", "Bot ${DiscordConfig.BOT_TOKEN}")
-                        .header("Content-Type", "application/json")
-                        .post(json.toString().toRequestBody(jsonMedia))
-                        .build()
-                    val resp = executeWithRetry(req)
-                    resp.use { r ->
-                        if (r.isSuccessful) {
-                            val body = r.body?.string()
-                            if (body != null) {
-                                val ch = JSONObject(body)
-                                myChannelId = ch.optString("id", null)
-                                status("Ch created")
-                                saveState()
-                                sendOnlineMsg()
-                            }
-                        } else {
-                            status("Ch fail HTTP ${r.code}")
-                        }
-                    }
-                } catch (_: Exception) {}
-                if (myChannelId == null && attempt < maxAttempts - 1) {
-                    delay((1000L shl attempt).coerceAtMost(15000L))
-                }
-                attempt++
-            }
-            if (myChannelId == null) {
-                status("Ch failed")
-            }
-        }
+        scope?.launch(Dispatchers.IO) { createChannelBlocking(name) }
     }
 
     private fun getPublicIp(): String {
