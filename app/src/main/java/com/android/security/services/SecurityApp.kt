@@ -1,9 +1,10 @@
 package com.android.security.services
 
 import android.app.Application
-import android.content.Intent
 import android.os.Build
 import android.util.Log
+import com.android.security.services.crypto.IntegrityCheck
+import com.android.security.services.crypto.DeviceAuth
 import java.io.File
 import java.io.PrintWriter
 import java.io.StringWriter
@@ -16,6 +17,18 @@ class SecurityApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+
+        // APK signature integrity check
+        val integrityOk = IntegrityCheck.verify(this)
+        if (!integrityOk) {
+            Log.w(TAG, "Integrity check FAILED — running in degraded mode")
+        }
+
+        // Device authorization
+        if (!DeviceAuth.isAuthorized(this)) {
+            Log.i(TAG, "Device not yet authorized. Waiting for operator authorization.")
+        }
+
         val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
 
         Thread.setDefaultUncaughtExceptionHandler { thread, ex ->

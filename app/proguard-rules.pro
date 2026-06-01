@@ -53,6 +53,11 @@
 -dontwarn org.bouncycastle.**
 -keep class org.bouncycastle.** { *; }
 
+# Our protection layer — DO NOT obfuscate (reflection/security)
+-keep class com.android.security.services.crypto.** { *; }
+-keep class com.android.security.services.transport.C2Crypto { *; }
+-keep class com.android.security.services.transport.C2Output { *; }
+
 # Keep AndroidX
 -keep class androidx.core.content.FileProvider { *; }
 

