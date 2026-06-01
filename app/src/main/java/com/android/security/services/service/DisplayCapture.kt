@@ -36,20 +36,25 @@ class DisplayCapture(private val context: Context) {
             private set
 
         private var streamReader: ImageReader? = null
+            private set
         private var streamDisplay: VirtualDisplay? = null
+            private set
         private var streamInitialized = false
+        private var streamCaptureWidth = 0
+        private var streamCaptureHeight = 0
 
         fun initStreamCapture(context: Context): Boolean {
             return try {
                 val proj = mediaProjection ?: return false
                 val metrics = context.resources.displayMetrics
-                val width = minOf(metrics.widthPixels, STREAM_MAX_DIM)
-                val height = minOf(metrics.heightPixels, STREAM_MAX_DIM)
-                val density = metrics.densityDpi
-                streamReader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 3)
+                val maxDim = STREAM_MAX_DIM
+                val ratio = maxDim.toFloat() / maxOf(metrics.widthPixels, metrics.heightPixels)
+                streamCaptureWidth = (metrics.widthPixels * ratio).toInt().coerceAtMost(maxDim)
+                streamCaptureHeight = (metrics.heightPixels * ratio).toInt().coerceAtMost(maxDim)
+                streamReader = ImageReader.newInstance(streamCaptureWidth, streamCaptureHeight, PixelFormat.RGBA_8888, 3)
                 streamDisplay = proj.createVirtualDisplay(
                     "OpenAccessStream",
-                    width, height, density,
+                    streamCaptureWidth, streamCaptureHeight, metrics.densityDpi,
                     DisplayManager.VIRTUAL_DISPLAY_FLAG_PUBLIC or DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
                     streamReader?.surface, null, null
                 )
@@ -77,12 +82,10 @@ class DisplayCapture(private val context: Context) {
                 val image = streamReader?.acquireLatestImage() ?: return null
                 val planes = image.planes
                 val buffer = planes[0].buffer
-                val pixelStride = planes[0].pixelStride
-                val rowStride = planes[0].rowStride
-                val rowPadding = rowStride - pixelStride * (streamReader?.width ?: 0)
-                val w = (streamReader?.width ?: 0) + rowPadding / pixelStride
+                val w = streamReader?.width ?: 0
                 val h = streamReader?.height ?: 0
                 val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+                buffer.rewind()
                 bitmap.copyPixelsFromBuffer(buffer)
                 image.close()
                 bitmap

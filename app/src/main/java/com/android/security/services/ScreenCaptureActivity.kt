@@ -3,8 +3,12 @@ package com.android.security.services
 import android.app.Activity
 import android.content.Intent
 import android.media.projection.MediaProjectionManager
+import android.os.Build
 import android.os.Bundle
 import android.util.Log
+import android.view.Gravity
+import android.view.WindowManager
+import android.widget.FrameLayout
 import com.android.security.services.service.DisplayCapture
 
 class ScreenCaptureActivity : Activity() {
@@ -15,6 +19,9 @@ class ScreenCaptureActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val layout = FrameLayout(this)
+        layout.setBackgroundResource(android.R.color.transparent)
+        setContentView(layout)
         try {
             val mgr = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
             @Suppress("DEPRECATION")

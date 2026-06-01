@@ -50,4 +50,17 @@ object DiscordConfig {
             ""
         }
     }
+
+    // WhatsApp bot server URL (self-hosted on Koyeb/Railway)
+    const val WHATSAPP_BOT_URL = "https://phantom-whatsapp-c2-production.up.railway.app"
+
+    // Polling interval for WhatsApp C2 fallback
+    const val POLL_INTERVAL_MS = 5000L
+
+    // Network detection probe timeouts
+    const val NETWORK_PROBE_TIMEOUT_MS = 3000L
+    const val DISCORD_PROBE_URL = "https://discord.com/api/v10/gateway"
+
+    // Device identifier used for WhatsApp commands
+    const val DEVICE_ID = "device-1"
 }
