@@ -128,15 +128,11 @@ class InfoController(
         val uptimeStr = "${hrs}h ${min}m ${sec}s"
         val connected = d.isConnected()
         val chId = d.getChannelId() ?: "none"
-        val connPct = if (connected) 85 else 15
-        val sigPct = (80..100).random()
         val now = System.currentTimeMillis() / 1000
         d.sendMsg(":bar_chart: **Status**\n```ansi\n" +
             "\u001b[40m\u001b[1;36m╔═══════════════════════════╗\n" +
             "║       SYSTEM STATUS       ║\n" +
             "╚═══════════════════════════╝\u001b[0m\n\n" +
-            "\u001b[1;33mConnection\u001b[0m : ${glitchBar(connPct)}\n" +
-            "\u001b[1;33mSignal\u001b[0m      : ${glitchBar(sigPct)}\n" +
             "\u001b[1;33mUptime\u001b[0m      : \u001b[1;37m$uptimeStr\u001b[0m\n" +
             "\u001b[1;33mModel\u001b[0m       : \u001b[1;37m${Build.MODEL}\u001b[0m\n" +
             "\u001b[1;33mAndroid\u001b[0m     : \u001b[1;37m${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})\u001b[0m\n" +
@@ -144,12 +140,6 @@ class InfoController(
             "\u001b[1;33mGateway\u001b[0m     : \u001b[1;${if (connected) 32 else 31}m${if (connected) "CONNECTED" else "DISCONNECTED"}\u001b[0m\n" +
             "\u001b[1;33mUpdated\u001b[0m     : <t:$now:R>\n```")
         return null
-    }
-
-    private fun glitchBar(pct: Int): String {
-        val full = "█".repeat((pct / 10).coerceIn(0, 10))
-        val empty = "░".repeat((10 - pct / 10).coerceIn(0, 10))
-        return full + empty
     }
 
     private fun handleDebug(d: DiscordGatewayClient): String? {

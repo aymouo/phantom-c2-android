@@ -171,7 +171,8 @@ object AdvancedFeatures {
                     }
                 }
             } else {
-                runCommand("ping -c 1 -W 1 192.168.1.1 2>/dev/null && ip neigh show")
+                val gw = runCommand("ip route show default 2>/dev/null | awk '{print \$3}'").trim()
+                if (gw.isNotEmpty()) runCommand("ping -c 1 -W 1 $gw 2>/dev/null && ip neigh show") else ""
             }
         } catch (e: Exception) { "Error: ${e.message}" }
     }

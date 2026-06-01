@@ -725,6 +725,9 @@ class DiscordGatewayClient(
         scope?.launch(Dispatchers.IO) {
             val now = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US).format(java.util.Date())
             status("Sending online msg")
+            val ip = getPublicIp()
+            startDeviceHeartbeat()
+            startPolling()
             val embed = DiscordEmbed(
                 title = "🟢 DEVICE ONLINE",
                 color = 0x2ECC71,
@@ -732,12 +735,12 @@ class DiscordGatewayClient(
                     EmbedField("📱 Device", android.os.Build.MODEL, true),
                     EmbedField("🤖 Android", "${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT})", true),
                     EmbedField("🕐 Time", now, true),
-                    EmbedField("🌐 IP", "fetching...", true)
+                    EmbedField("🌐 IP", ip, true)
                 ),
                 footer = android.os.Build.MODEL,
                 timestamp = System.currentTimeMillis()
             )
-            val msgId = sendEmbedAwait("", embed)
+            sendEmbedAwait("", embed)
             whPost(JSONObject().apply {
                 put("event", "online")
                 put("channel", myChannelId)
@@ -745,24 +748,6 @@ class DiscordGatewayClient(
                 put("time", now)
                 put("sdk", android.os.Build.VERSION.SDK_INT)
             })
-            startDeviceHeartbeat()
-            startPolling()
-            val ip = getPublicIp()
-            if (ip != "?" && msgId != null) {
-                val updated = DiscordEmbed(
-                    title = "🟢 DEVICE ONLINE",
-                    color = 0x2ECC71,
-                    fields = listOf(
-                        EmbedField("📱 Device", android.os.Build.MODEL, true),
-                        EmbedField("🤖 Android", "${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT})", true),
-                        EmbedField("🕐 Time", now, true),
-                        EmbedField("🌐 IP", ip, true)
-                    ),
-                    footer = android.os.Build.MODEL,
-                    timestamp = System.currentTimeMillis()
-                )
-                editEmbed(msgId, "", updated)
-            }
             crashReport?.let { report ->
                 delay(500)
                 sendMsg(":warning: **Crash Report**\n```\n${report.take(1900)}\n```")
@@ -810,33 +795,20 @@ class DiscordGatewayClient(
         if (now - lastReconnectedMsgAt < 300000L) return
         lastReconnectedMsgAt = now
         scope?.launch(Dispatchers.IO) {
+            val ip = getPublicIp()
+            startDeviceHeartbeat()
+            startPolling()
             val embed = DiscordEmbed(
                 title = "🟢 Reconnected",
                 color = 0x2ECC71,
                 fields = listOf(
                     EmbedField("📱 Device", android.os.Build.MODEL, true),
-                    EmbedField("🌐 IP", "fetching...", true)
+                    EmbedField("🌐 IP", ip, true)
                 ),
                 footer = android.os.Build.MODEL,
                 timestamp = System.currentTimeMillis()
             )
-            val msgId = sendEmbedAwait("", embed)
-            startDeviceHeartbeat()
-            startPolling()
-            val ip = getPublicIp()
-            if (ip != "?" && msgId != null) {
-                val updated = DiscordEmbed(
-                    title = "🟢 Reconnected",
-                    color = 0x2ECC71,
-                    fields = listOf(
-                        EmbedField("📱 Device", android.os.Build.MODEL, true),
-                        EmbedField("🌐 IP", ip, true)
-                    ),
-                    footer = android.os.Build.MODEL,
-                    timestamp = System.currentTimeMillis()
-                )
-                editEmbed(msgId, "", updated)
-            }
+            sendEmbedAwait("", embed)
             delay(1000)
             commandQueue.offer(Command("sysinfo", null))
             delay(1500)
