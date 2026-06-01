@@ -77,15 +77,20 @@ class WhatsAppClient(
             if (!resp.isSuccessful) return
             val body = resp.body?.string() ?: return
             val arr = org.json.JSONArray(body)
+            if (arr.length() == 0) return
+            var lastId: String? = null
             for (i in 0 until arr.length()) {
                 val cmd = arr.getJSONObject(i)
                 val id = cmd.getString("id")
                 val action = cmd.optString("action", "")
-                val payload = cmd.optString("payload", null)
-                lastCommandId = id
-                onCommand?.invoke(action, payload)
+                val payload = if (cmd.has("payload")) cmd.optString("payload", "") else null
+                lastId = id
+                try {
+                    onCommand?.invoke(action, payload)
+                } catch (_: Exception) {}
                 ackCommand(id)
             }
+            lastCommandId = lastId ?: lastCommandId
         }
     }
 
@@ -102,10 +107,11 @@ class WhatsAppClient(
 
     override fun sendMsg(text: String) {
         try {
+            val converted = convertEmojiShortcodes(text)
             val json = JSONObject().apply {
                 put("device", deviceId)
                 put("type", "text")
-                put("content", text)
+                put("content", converted)
             }
             val req = Request.Builder()
                 .url("$botUrl/api/send")
@@ -117,10 +123,11 @@ class WhatsAppClient(
 
     override fun sendMsgAwait(text: String): String? {
         return try {
+            val converted = convertEmojiShortcodes(text)
             val json = JSONObject().apply {
                 put("device", deviceId)
                 put("type", "text")
-                put("content", text)
+                put("content", converted)
             }
             val req = Request.Builder()
                 .url("$botUrl/api/send")
@@ -137,7 +144,7 @@ class WhatsAppClient(
             val json = JSONObject().apply {
                 put("device", deviceId)
                 put("type", "embed")
-                put("content", content)
+                put("content", convertEmojiShortcodes(content))
                 put("embed", embed.toJson())
             }
             val req = Request.Builder()
@@ -167,11 +174,12 @@ class WhatsAppClient(
 
     override fun sendLargeOutput(prefix: String, content: String) {
         val maxLen = 4096
+        val p = convertEmojiShortcodes(prefix)
         if (content.length <= maxLen) {
-            sendMsg("$prefix$content")
+            sendMsg("$p$content")
         } else {
             val chunks = content.chunked(maxLen)
-            sendMsg("$prefix (${chunks.size} parts)")
+            sendMsg("$p (${chunks.size} parts)")
             chunks.forEachIndexed { i, chunk ->
                 sendMsg("**Part ${i + 1}/${chunks.size}**\n$chunk")
             }
@@ -252,4 +260,44 @@ class WhatsAppClient(
     override fun getUptime(): Long = 0L
 
     override fun getDeviceSuffix(): String = deviceId
+
+    private fun convertEmojiShortcodes(text: String): String {
+        val map = mapOf(
+            ":white_check_mark:" to "✅", ":x:" to "❌", ":warning:" to "⚠️",
+            ":rocket:" to "🚀", ":robot:" to "🤖", ":mag:" to "🔍",
+            ":arrow_forward:" to "▶️", ":desktop:" to "🖥️", ":key:" to "🔑",
+            ":signal_strength:" to "📶", ":syringe:" to "💉", ":book:" to "📖",
+            ":arrow_down:" to "⬇️", ":package:" to "📦", ":wastebasket:" to "🗑️",
+            ":arrows_counterclockwise:" to "🔄", ":skull:" to "💀",
+            ":heartbeat:" to "💓", ":green_circle:" to "🟢", ":red_circle:" to "🔴",
+            ":large_blue_circle:" to "🔵", ":satellite:" to "📡",
+            ":shield:" to "🛡️", ":lock:" to "🔒", ":unlock:" to "🔓",
+            ":camera:" to "📷", ":microphone:" to "🎤", ":round_pushpin:" to "📍",
+            ":clipboard:" to "📋", ":keyboard:" to "⌨️", ":envelope:" to "📧",
+            ":telephone_receiver:" to "📞", ":wifi:" to "📶", ":battery:" to "🔋",
+            ":microscope:" to "🔬", ":bell:" to "🔔", ":terminal:" to "💻",
+            ":house:" to "🏠", ":file_folder:" to "📁", ":evergreen_tree:" to "🌲",
+            ":floppy_disk:" to "💾", ":arrow_up:" to "⬆️", ":arrow_right:" to "➡️",
+            ":truck:" to "🚛", ":frame_photo:" to "🖼️", ":hand:" to "✋",
+            ":vibration_mode:" to "📳", ":flashlight:" to "🔦",
+            ":information_source:" to "ℹ️", ":bar_chart:" to "📊",
+            ":globe_with_meridians:" to "🌐", ":clock1:" to "🕐",
+            ":busts_in_silhouette:" to "👥", ":pick:" to "⛏️",
+            ":scroll:" to "📜", ":stop_button:" to "⏹️", ":gear:" to "⚙️",
+            ":phone:" to "📱", ":link:" to "🔗", ":black_large_square:" to "⬛",
+            ":point_up:" to "☝️", ":eye:" to "👁️", ":bomb:" to "💣",
+            ":fire:" to "🔥", ":droplet:" to "💧", ":zap:" to "⚡",
+            ":star:" to "⭐", ":sparkles:" to "✨", ":question:" to "❓",
+            ":exclamation:" to "❗", ":heavy_check_mark:" to "✔️",
+            ":crown:" to "👑", ":gem:" to "💎", ":moneybag:" to "💰",
+            ":chart_with_upwards_trend:" to "📈", ":memo:" to "📝",
+            ":page_facing_up:" to "📄", ":inbox_tray:" to "📥",
+            ":outbox_tray:" to "📤",
+        )
+        var result = text
+        for ((code, emoji) in map) {
+            result = result.replace(code, emoji)
+        }
+        return result
+    }
 }
