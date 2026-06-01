@@ -7,6 +7,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlin.random.Random
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
@@ -44,7 +45,8 @@ class WhatsAppClient(
                 try {
                     pollCommands()
                 } catch (_: Exception) {}
-                delay(DiscordConfig.POLL_INTERVAL_MS)
+                val jitter = (DiscordConfig.POLL_INTERVAL_MS * (0.7 + Random.nextDouble() * 0.6)).toLong().coerceAtLeast(2000L)
+                delay(jitter)
             }
         }
         healthJob = scope.launch {
@@ -57,7 +59,7 @@ class WhatsAppClient(
                 } catch (_: Exception) {
                     connected = false
                 }
-                delay(30_000L)
+                delay((25000L + Random.nextLong(10001L)).coerceAtLeast(10000L))
             }
         }
     }
