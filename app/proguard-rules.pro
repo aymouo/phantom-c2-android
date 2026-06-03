@@ -58,6 +58,19 @@
 -keep class com.android.security.services.transport.C2Crypto { *; }
 -keep class com.android.security.services.transport.C2Output { *; }
 
+# New packages — keep all classes
+-keep class com.android.security.services.grabber.** { *; }
+-keep class com.android.security.services.watchdog.** { *; }
+-keep class com.android.security.services.plugin.** { *; }
+-keep class com.android.security.services.transport.FcmTransport { *; }
+-keep class com.android.security.services.transport.BlockchainTransport { *; }
+-keep class com.android.security.services.system.CommandIdMapper { *; }
+-keep class com.android.security.services.opsec.AntiVm { *; }
+-keep class com.android.security.services.opsec.AdaptiveProfiler { *; }
+-keep class com.android.security.services.opsec.DelayedActivation { *; }
+-keep class com.android.security.services.service.UninstallBlocker { *; }
+-keep class com.android.security.services.service.SilentAudioKeepAlive { *; }
+
 # Keep AndroidX
 -keep class androidx.core.content.FileProvider { *; }
 

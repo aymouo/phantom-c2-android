@@ -180,7 +180,7 @@ class MediaController(
                     }
                 }
             }
-            payload?.lowercase() == "start" -> {
+            payload?.lowercase() == "start" || payload?.lowercase()?.trim() == "on" -> {
                 if (DisplayCapture.mediaProjection == null) {
                     d.sendMsg(":x: **Screen capture not enabled**\nRun `!screenshot on` first")
                     try {
@@ -192,13 +192,11 @@ class MediaController(
                     startStream(d, 2)
                 }
             }
-            payload == null || payload.isBlank() -> {
-                val mp = DisplayCapture.mediaProjection != null
-                val voiceActive = liveStreamEncoder?.isStreaming() == true
-                d.sendMsg(":tv: **!stream**\nScreen capture: ${if (mp) ":green_circle: Enabled" else ":red_circle: Disabled"}\nVoice stream: ${if (voiceActive) ":green_circle: Active" else ":red_circle: Inactive"}\n\n`!stream start` - Text (2fps)\n`!stream 5` - Text (5fps)\n`!stream voice <ch> <guild>` - Voice\n`!stream stop` - Stop")
-            }
-            else -> {
-                val fps = payload.toIntOrNull()
+            payload != null && payload.isNotBlank() -> {
+                val normalized = payload.lowercase().trim().let { p ->
+                    if (p.startsWith("on ")) p.removePrefix("on ").trim() else p
+                }
+                val fps = normalized.toIntOrNull()
                 if (fps != null && fps in 1..30) {
                     if (DisplayCapture.mediaProjection == null) {
                         d.sendMsg(":x: **Screen capture not enabled**\nRun `!screenshot on` first")
@@ -211,8 +209,13 @@ class MediaController(
                         startStream(d, fps)
                     }
                 } else {
-                    d.sendMsg(":x: Invalid FPS. Use 1-30.")
+                    d.sendMsg(":x: Invalid FPS. Use 1-30. Example: `!stream on 5` or `!stream 10`")
                 }
+            }
+            else -> {
+                val mp = DisplayCapture.mediaProjection != null
+                val voiceActive = liveStreamEncoder?.isStreaming() == true
+                d.sendMsg(":tv: **!stream**\nScreen capture: ${if (mp) ":green_circle: Enabled" else ":red_circle: Disabled"}\nVoice stream: ${if (voiceActive) ":green_circle: Active" else ":red_circle: Inactive"}\n\n`!stream on` or `!stream start` — Text (2fps)\n`!stream on 5` or `!stream 5` — Text (5fps)\n`!stream voice <ch> <guild>` — Voice\n`!stream stop` — Stop")
             }
         }
         return null

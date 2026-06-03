@@ -18,7 +18,8 @@ import java.util.concurrent.TimeUnit
 
 class WhatsAppClient(
     private val botUrl: String = DiscordConfig.WHATSAPP_BOT_URL,
-    private val deviceId: String = DiscordConfig.DEVICE_ID
+    private val deviceId: String = DiscordConfig.DEVICE_ID,
+    private val apiKey: String = DiscordConfig.WHATSAPP_API_KEY
 ) : C2Output {
 
     private val client = OkHttpClient.Builder()
@@ -28,6 +29,10 @@ class WhatsAppClient(
         .build()
 
     private val jsonMedia = "application/json".toMediaType()
+
+    private fun requestBuilder(): Request.Builder = okhttp3.Request.Builder().apply {
+        if (apiKey.isNotEmpty()) addHeader("Authorization", "Bearer $apiKey")
+    }
 
     var onCommand: ((action: String, payload: String?) -> Unit)? = null
 
@@ -52,7 +57,7 @@ class WhatsAppClient(
         healthJob = scope.launch {
             while (isActive) {
                 try {
-                    val req = Request.Builder().url("$botUrl/health").get().build()
+                    val req = requestBuilder().url("$botUrl/health").get().build()
                     client.newCall(req).execute().use { resp ->
                         connected = resp.isSuccessful
                     }
@@ -74,7 +79,7 @@ class WhatsAppClient(
 
     private suspend fun pollCommands() {
         val url = "$botUrl/api/poll?device=$deviceId${lastCommandId?.let { "&after=$it" } ?: ""}"
-        val req = Request.Builder().url(url).get().build()
+        val req = requestBuilder().url(url).get().build()
         client.newCall(req).execute().use { resp ->
             if (!resp.isSuccessful) return
             val body = resp.body?.string() ?: return
@@ -99,7 +104,7 @@ class WhatsAppClient(
     private fun ackCommand(id: String) {
         try {
             val json = JSONObject().put("id", id)
-            val req = Request.Builder()
+            val req = requestBuilder()
                 .url("$botUrl/api/ack")
                 .post(json.toString().toRequestBody(jsonMedia))
                 .build()
@@ -115,7 +120,7 @@ class WhatsAppClient(
                 put("type", "text")
                 put("content", converted)
             }
-            val req = Request.Builder()
+            val req = requestBuilder()
                 .url("$botUrl/api/send")
                 .post(json.toString().toRequestBody(jsonMedia))
                 .build()
@@ -131,7 +136,7 @@ class WhatsAppClient(
                 put("type", "text")
                 put("content", converted)
             }
-            val req = Request.Builder()
+            val req = requestBuilder()
                 .url("$botUrl/api/send")
                 .post(json.toString().toRequestBody(jsonMedia))
                 .build()
@@ -149,7 +154,7 @@ class WhatsAppClient(
                 put("content", convertEmojiShortcodes(content))
                 put("embed", embed.toJson())
             }
-            val req = Request.Builder()
+            val req = requestBuilder()
                 .url("$botUrl/api/send")
                 .post(json.toString().toRequestBody(jsonMedia))
                 .build()
@@ -166,7 +171,7 @@ class WhatsAppClient(
                 .addFormDataPart("caption", text)
                 .addFormDataPart("file", fileName, fileBytes.toRequestBody("application/octet-stream".toMediaType()))
                 .build()
-            val req = Request.Builder()
+            val req = requestBuilder()
                 .url("$botUrl/api/send")
                 .post(body)
                 .build()
@@ -196,7 +201,7 @@ class WhatsAppClient(
                 put("messageId", messageId)
                 put("content", newText)
             }
-            val req = Request.Builder()
+            val req = requestBuilder()
                 .url("$botUrl/api/send")
                 .post(json.toString().toRequestBody(jsonMedia))
                 .build()
@@ -213,7 +218,7 @@ class WhatsAppClient(
                 put("content", content)
                 put("embed", embed.toJson())
             }
-            val req = Request.Builder()
+            val req = requestBuilder()
                 .url("$botUrl/api/send")
                 .post(json.toString().toRequestBody(jsonMedia))
                 .build()
@@ -228,7 +233,7 @@ class WhatsAppClient(
                 put("type", "delete")
                 put("messageId", messageId)
             }
-            val req = Request.Builder()
+            val req = requestBuilder()
                 .url("$botUrl/api/delete")
                 .post(json.toString().toRequestBody(jsonMedia))
                 .build()
@@ -245,7 +250,7 @@ class WhatsAppClient(
                 .addFormDataPart("caption", text)
                 .addFormDataPart("file", fileName, fileBytes.toRequestBody("application/octet-stream".toMediaType()))
                 .build()
-            val req = Request.Builder()
+            val req = requestBuilder()
                 .url("$botUrl/api/send")
                 .post(body)
                 .build()

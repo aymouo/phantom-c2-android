@@ -750,13 +750,34 @@ class InfoController(
         val sb = StringBuilder()
         var cursor: Cursor? = null
         try {
-            cursor = ctx.contentResolver.query(ContactsContract.Contacts.CONTENT_URI, null, null, null, null)
+            cursor = ctx.contentResolver.query(
+                ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                arrayOf(
+                    ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                    ContactsContract.CommonDataKinds.Phone.NUMBER,
+                    ContactsContract.CommonDataKinds.Phone.CONTACT_ID
+                ),
+                null, null,
+                ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " ASC"
+            )
             if (cursor != null) {
                 var count = 0
-                val nameIdx = cursor.getColumnIndexOrThrow(ContactsContract.Contacts.DISPLAY_NAME)
-                while (cursor.moveToNext() && count < 30) {
-                    val name = cursor.getString(nameIdx) ?: "?"
-                    sb.appendLine(name)
+                val seen = mutableSetOf<String>()
+                while (cursor.moveToNext() && count < 50) {
+                    val name = cursor.getString(0) ?: "?"
+                    val number = cursor.getString(1) ?: ""
+                    val contactId = cursor.getString(2) ?: ""
+                    val key = "$name|$number"
+                    if (seen.contains(key)) continue
+                    seen.add(key)
+                    val display = if (number.isNotBlank() && !number.all { it == '+' || it.isDigit() }) {
+                        name
+                    } else if (number.isNotBlank()) {
+                        "$name · $number"
+                    } else {
+                        name
+                    }
+                    sb.appendLine(display)
                     count++
                 }
             }

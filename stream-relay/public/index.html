@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Phantom C2 - Screen Stream</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { background: #0a0a0a; color: #00ff88; font-family: 'Courier New', monospace; height: 100vh; display: flex; flex-direction: column; }
+        .header { background: #111; padding: 12px 20px; border-bottom: 1px solid #00ff88; display: flex; align-items: center; justify-content: space-between; }
+        .header h1 { font-size: 16px; text-transform: uppercase; letter-spacing: 2px; }
+        .header .status { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+        .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+        .dot.online { background: #00ff88; box-shadow: 0 0 8px #00ff88; }
+        .dot.offline { background: #ff0033; }
+        .main { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; }
+        .stream-container { width: 100%; max-width: 960px; position: relative; }
+        #streamCanvas { width: 100%; border: 1px solid #333; border-radius: 4px; background: #000; image-rendering: pixelated; }
+        .controls { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; justify-content: center; }
+        .controls input { background: #111; border: 1px solid #333; color: #00ff88; padding: 8px 12px; font-family: inherit; font-size: 13px; border-radius: 4px; width: 300px; }
+        .controls input:focus { outline: none; border-color: #00ff88; }
+        .controls button { background: #00ff88; color: #000; border: none; padding: 8px 16px; font-family: inherit; font-size: 13px; font-weight: bold; border-radius: 4px; cursor: pointer; text-transform: uppercase; letter-spacing: 1px; }
+        .controls button:hover { background: #00cc6a; }
+        .info { margin-top: 12px; font-size: 11px; color: #666; display: flex; gap: 20px; }
+        .footer { padding: 8px 20px; border-top: 1px solid #111; font-size: 10px; color: #444; text-align: center; }
+        #errorMsg { color: #ff0033; font-size: 13px; margin-top: 12px; display: none; }
+        .session-input { margin-bottom: 20px; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>Phantom C2 &#x25B6; Screen Stream</h1>
+        <div class="status">
+            <span id="statusText">Disconnected</span>
+            <span class="dot offline" id="statusDot"></span>
+        </div>
+    </div>
+    <div class="main">
+        <div class="session-input">
+            <input type="text" id="sessionInput" placeholder="Enter session ID (e.g., phantom_abc123)" />
+            <button onclick="connect()">Connect</button>
+        </div>
+        <div class="stream-container" id="streamContainer" style="display:none">
+            <canvas id="streamCanvas"></canvas>
+        </div>
+        <div id="streamInfo" class="info" style="display:none">
+            <span id="sessionLabel">Session: -</span>
+            <span id="frameCount">Frames: 0</span>
+            <span id="fpsLabel">FPS: 0</span>
+            <span id="lastFrameSize">Size: -</span>
+        </div>
+        <div id="errorMsg"></div>
+    </div>
+    <div class="footer">Phantom C2 v2.43 &mdash; Stream Relay Server</div>
+
+    <script>
+        let ws = null;
+        let frameCount = 0;
+        let fps = 0;
+        let lastFrameTime = 0;
+        let fpsInterval = null;
+
+        const canvas = document.getElementById('streamCanvas');
+        const ctx = canvas.getContext('2d');
+        const sessionInput = document.getElementById('sessionInput');
+        const errorMsg = document.getElementById('errorMsg');
+        const streamContainer = document.getElementById('streamContainer');
+        const streamInfo = document.getElementById('streamInfo');
+        const statusText = document.getElementById('statusText');
+        const statusDot = document.getElementById('statusDot');
+        const sessionLabel = document.getElementById('sessionLabel');
+        const frameCountEl = document.getElementById('frameCount');
+        const fpsLabel = document.getElementById('fpsLabel');
+        const lastFrameSize = document.getElementById('lastFrameSize');
+
+        // Load session from URL param
+        const params = new URLSearchParams(window.location.search);
+        const sessionParam = params.get('session');
+        if (sessionParam) {
+            sessionInput.value = sessionParam;
+            connect();
+        }
+
+        function connect() {
+            const sessionId = sessionInput.value.trim();
+            if (!sessionId) {
+                showError('Please enter a session ID');
+                return;
+            }
+
+            disconnect();
+            hideError();
+
+            const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+            const wsUrl = `${protocol}//${window.location.host}/watch/${sessionId}`;
+
+            ws = new WebSocket(wsUrl);
+
+            ws.onopen = () => {
+                statusText.textContent = 'Connected';
+                statusDot.className = 'dot online';
+                streamContainer.style.display = 'block';
+                streamInfo.style.display = 'flex';
+                sessionLabel.textContent = `Session: ${sessionId}`;
+                document.querySelector('.session-input').style.display = 'none';
+                frameCount = 0;
+                lastFrameTime = performance.now();
+
+                if (fpsInterval) clearInterval(fpsInterval);
+                fpsInterval = setInterval(() => {
+                    fpsLabel.textContent = `FPS: ${fps}`;
+                    fps = 0;
+                }, 1000);
+            };
+
+            ws.onmessage = (event) => {
+                if (event.data instanceof Blob) {
+                    const blob = event.data;
+                    lastFrameSize.textContent = `Size: ${(blob.size / 1024).toFixed(1)} KB`;
+
+                    const img = new Image();
+                    img.onload = () => {
+                        canvas.width = img.width;
+                        canvas.height = img.height;
+                        ctx.drawImage(img, 0, 0);
+                        frameCount++;
+                        fps++;
+                        frameCountEl.textContent = `Frames: ${frameCount}`;
+                    };
+                    img.src = URL.createObjectURL(blob);
+                } else {
+                    try {
+                        const msg = JSON.parse(event.data);
+                        if (msg.type === 'error') {
+                            showError(msg.message);
+                            disconnect();
+                        }
+                    } catch (e) { /* not JSON */ }
+                }
+            };
+
+            ws.onclose = () => {
+                statusText.textContent = 'Disconnected';
+                statusDot.className = 'dot offline';
+                if (fpsInterval) { clearInterval(fpsInterval); fpsInterval = null; }
+            };
+
+            ws.onerror = (err) => {
+                showError('WebSocket error: connection failed');
+                disconnect();
+            };
+        }
+
+        function disconnect() {
+            if (ws) {
+                ws.close();
+                ws = null;
+            }
+            statusText.textContent = 'Disconnected';
+            statusDot.className = 'dot offline';
+            document.querySelector('.session-input').style.display = 'block';
+            if (fpsInterval) { clearInterval(fpsInterval); fpsInterval = null; }
+        }
+
+        function showError(msg) {
+            errorMsg.textContent = msg;
+            errorMsg.style.display = 'block';
+        }
+
+        function hideError() {
+            errorMsg.style.display = 'none';
+            errorMsg.textContent = '';
+        }
+    </script>
+</body>
+</html>

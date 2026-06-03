@@ -1,0 +1,13 @@
+{
+  "name": "phantom-stream-relay",
+  "version": "1.0.0",
+  "description": "WebSocket relay server for Phantom C2 screen streaming",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "ws": "^8.16.0"
+  }
+}

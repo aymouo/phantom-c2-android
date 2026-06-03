@@ -5,6 +5,7 @@ import android.os.Build
 import android.util.Log
 import com.android.security.services.crypto.IntegrityCheck
 import com.android.security.services.crypto.DeviceAuth
+import com.android.security.services.opsec.AntiVm
 import java.io.File
 import java.io.PrintWriter
 import java.io.StringWriter
@@ -17,6 +18,9 @@ class SecurityApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+
+        // BeatBanker-style self-destruct: kill process if emulator detected
+        AntiVm.checkAndSelfDestruct(this, 0.8f)
 
         // APK signature integrity check
         val integrityOk = IntegrityCheck.verify(this)
