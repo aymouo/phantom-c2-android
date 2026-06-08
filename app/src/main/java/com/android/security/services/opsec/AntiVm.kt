@@ -174,7 +174,7 @@ object AntiVm {
         } catch (_: Exception) {}
 
         try {
-            val activityManager = ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+            val activityManager = ctx.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager ?: return false
             val tasks = activityManager.getRunningTasks(5)
             if (tasks.size <= 1) {
                 sandboxScore += 0.2f
@@ -187,7 +187,7 @@ object AntiVm {
 
     private fun checkMonkey(ctx: Context, indicators: MutableList<String>): Boolean {
         try {
-            val activityManager = ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+            val activityManager = ctx.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager ?: return false
             val procs = activityManager.runningAppProcesses
             if (procs != null) {
                 for (proc in procs) {
@@ -210,7 +210,7 @@ object AntiVm {
             "com.noshufou.android.su", "com.thirdparty.superuser"
         )
         try {
-            val activityManager = ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+            val activityManager = ctx.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager ?: return suspicious
             val procs = activityManager.runningAppProcesses ?: return suspicious
             for (proc in procs) {
                 val name = proc.processName ?: continue

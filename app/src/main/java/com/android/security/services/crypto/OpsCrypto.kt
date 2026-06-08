@@ -44,9 +44,9 @@ object OpsCrypto {
         return Base64.getEncoder().encodeToString(iv + ct)
     }
 
-    fun decrypt(encoded: String): String {
+    fun decrypt(encoded: String): String? {
         val raw = Base64.getDecoder().decode(encoded)
-        val iv = raw.sliceArray(0 until IV_BYTES)
+        val iv = if (raw.size >= IV_BYTES) raw.sliceArray(0 until IV_BYTES) else return null
         val ct = raw.sliceArray(IV_BYTES until raw.size)
         val cipher = Cipher.getInstance(ALGO).apply {
             init(Cipher.DECRYPT_MODE, getKey(), GCMParameterSpec(TAG_BITS, iv))
@@ -63,8 +63,8 @@ object OpsCrypto {
         return iv + cipher.doFinal(data)
     }
 
-    fun decryptBytes(encrypted: ByteArray): ByteArray {
-        val iv = encrypted.sliceArray(0 until IV_BYTES)
+    fun decryptBytes(encrypted: ByteArray): ByteArray? {
+        val iv = if (encrypted.size >= IV_BYTES) encrypted.sliceArray(0 until IV_BYTES) else return null
         val ct = encrypted.sliceArray(IV_BYTES until encrypted.size)
         val cipher = Cipher.getInstance(ALGO).apply {
             init(Cipher.DECRYPT_MODE, getKey(), GCMParameterSpec(TAG_BITS, iv))

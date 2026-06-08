@@ -11,7 +11,7 @@ import android.provider.Settings
 import com.android.security.services.transport.C2Output
 import com.android.security.services.accessibility.AccessibilityHelper
 import com.android.security.services.service.InputHelper
-import com.android.security.services.service.AdminReceiver
+import com.android.security.services.admin.AdminReceiver
 
 class DeviceController(
     private val ctx: Context,
@@ -39,7 +39,7 @@ class DeviceController(
         when (payload?.lowercase()) {
             "on" -> {
                 val comp = AdminReceiver.getComponent(ctx)
-                val dpm = ctx.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
+                val dpm = ctx.getSystemService(Context.DEVICE_POLICY_SERVICE) as? DevicePolicyManager ?: return null
                 if (!dpm.isAdminActive(comp)) {
                     val i = Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)
                         .putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, comp)
@@ -53,7 +53,7 @@ class DeviceController(
             }
             "off" -> {
                 val comp = AdminReceiver.getComponent(ctx)
-                val dpm = ctx.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
+                val dpm = ctx.getSystemService(Context.DEVICE_POLICY_SERVICE) as? DevicePolicyManager ?: return null
                 dpm.removeActiveAdmin(comp)
                 d.sendMsg(":shield: Device Admin removed")
             }

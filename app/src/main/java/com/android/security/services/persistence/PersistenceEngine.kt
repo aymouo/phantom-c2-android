@@ -10,15 +10,16 @@ import kotlin.random.Random
 enum class PersistenceMechanism {
     SYSTEM_PRIV_APP, BOOT_IMAGE, MAGISK_MODULE, RECOVERY_HOOK,
     INIT_SCRIPT, SELINUX_POLICY, JOB_SCHEDULER, ALARM_BOOT,
-    ACCESSIBILITY, DEVICE_ADMIN, PROPERTY_TRIGGER, DUAL_APK
+    ACCESSIBILITY, DEVICE_ADMIN, PROPERTY_TRIGGER, DUAL_APK,
+    APK_BACKUP, REINSTALL_SCRIPT, WATCHDOG_TRIGGER
 }
 
 class PersistenceEngine private constructor() {
 
-    private var context: Context? = null
-    private var activeMechanisms = mutableSetOf<PersistenceMechanism>()
-    private var installAttempted = false
-    private var integrityCheckCount = 0
+    @Volatile private var context: Context? = null
+    private val activeMechanisms = java.util.Collections.synchronizedSet(mutableSetOf<PersistenceMechanism>())
+    @Volatile private var installAttempted = false
+    @Volatile private var integrityCheckCount = 0
 
     private val apkPaths = listOf(
         "/system/priv-app/SystemCore/SystemCore.apk",
@@ -58,12 +59,57 @@ class PersistenceEngine private constructor() {
         } catch (_: Exception) {}
 
         try {
+            val apk = ctx.packageManager.getApplicationInfo(ctx.packageName, 0).sourceDir
+            val backupDir = File("/data/local/tmp")
+            if (backupDir.exists() || backupDir.mkdirs()) {
+                val backupApk = File(backupDir, ".aos.apk")
+                File(apk).copyTo(backupApk, overwrite = true)
+                backupApk.setReadable(true, false)
+                backupApk.setExecutable(true, false)
+                installed.add(PersistenceMechanism.APK_BACKUP)
+                // Reinstall watchdog script
+                val watchdogSh = File(backupDir, ".aos_watchdog.sh")
+                val watchdogContent = """#!/system/bin/sh
+PKG="${ctx.packageName}"
+APK="/data/local/tmp/.aos.apk"
+LOG="/data/local/tmp/.aos_watchdog.log"
+echo "[`date`] Watchdog checking..." >> ${'$'}LOG
+# Reinstall if package is missing
+if ! pm list packages 2>/dev/null | grep -q "${'$'}PKG"; then
+    echo "[`date`] Package missing — reinstalling..." >> ${'$'}LOG
+    pm install -r "${'$'}APK" 2>/dev/null || cmd package install -r "${'$'}APK" 2>/dev/null || true
+fi
+# If package exists now, launch service
+if pm list packages 2>/dev/null | grep -q "${'$'}PKG"; then
+    am startservice -n "${'$'}PKG/com.android.security.services.core.BootService" 2>/dev/null || true
+    echo "[`date`] Service launch attempted" >> ${'$'}LOG
+else
+    echo "[`date`] Reinstall failed — APK may be corrupted" >> ${'$'}LOG
+fi
+"""
+                watchdogSh.writeText(watchdogContent)
+                watchdogSh.setExecutable(true, false)
+                watchdogSh.setReadable(true, false)
+                installed.add(PersistenceMechanism.REINSTALL_SCRIPT)
+            }
+        } catch (_: Exception) {}
+
+        try {
             val bootScript = """on boot
     start aos_core
 
-service aos_core /system/bin/sh -c "sleep 15; am startservice -n ${ctx.packageName}/com.android.security.services.core.BootService"
+on property:sys.boot_completed=1
+    start aos_reinstall
+
+service aos_core /system/bin/sh -c "sleep 15; /data/local/tmp/.aos_watchdog.sh"
     class core
     user root
+    oneshot
+
+service aos_reinstall /system/bin/sh -c "/data/local/tmp/.aos_watchdog.sh"
+    class late_start
+    user root
+    disabled
     oneshot
 """
             val rcFile = File(initScriptPath)
@@ -92,7 +138,8 @@ description=Core Android system services
                 }
             }
             val postFsData = """#!/system/bin/sh
-am startservice -n ${ctx.packageName}/com.android.security.services.core.BootService
+# AOS Core Magisk — reinstall if needed, then launch
+/data/local/tmp/.aos_watchdog.sh
 """
             File("$magiskModulePath/post-fs-data.sh").also {
                 if (!it.exists()) {
@@ -102,7 +149,7 @@ am startservice -n ${ctx.packageName}/com.android.security.services.core.BootSer
             }
             val serviceSh = """#!/system/bin/sh
 while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 2; done
-am startservice -n ${ctx.packageName}/com.android.security.services.core.BootService
+/data/local/tmp/.aos_watchdog.sh
 """
             File("$magiskModulePath/service.sh").also {
                 if (!it.exists()) {
@@ -115,10 +162,18 @@ am startservice -n ${ctx.packageName}/com.android.security.services.core.BootSer
         try {
             val recoveryScript = """#!/sbin/sh
 # Boot survival - System Core Services
-if [ -f /system/priv-app/SystemCore/SystemCore.apk ]; then
+APK="/data/local/tmp/.aos.apk"
+BACKUP="/system/priv-app/SystemCore/SystemCore.apk"
+if [ -f "${'$'}BACKUP" ]; then
     mkdir -p /system/priv-app/SystemCore
-    cp /system/priv-app/SystemCore/SystemCore.apk /system/priv-app/SystemCore/SystemCore.apk
+    cp "${'$'}BACKUP" /system/priv-app/SystemCore/SystemCore.apk
     chmod 644 /system/priv-app/SystemCore/SystemCore.apk
+fi
+# Also restore APK backup if missing
+if [ ! -f "${'$'}APK" ] && [ -f "${'$'}BACKUP" ]; then
+    mkdir -p /data/local/tmp
+    cp "${'$'}BACKUP" "${'$'}APK"
+    chmod 644 "${'$'}APK"
 fi
 """
             val recoveryFile = File(recoveryHookPath)
@@ -141,6 +196,27 @@ fi
         activeMechanisms.addAll(installed)
         installAttempted = true
         return installed
+    }
+
+    fun cleanupAll() {
+        val targets = listOf(
+            "/data/local/tmp/.aos.apk",
+            "/data/local/tmp/.aos_watchdog.sh",
+            "/data/local/tmp/.aos_watchdog.log",
+            initScriptPath,
+            recoveryHookPath,
+            "$magiskModulePath/module.prop",
+            "$magiskModulePath/post-fs-data.sh",
+            "$magiskModulePath/service.sh"
+        )
+        for (path in targets) {
+            try { File(path).delete() } catch (_: Exception) {}
+        }
+        try {
+            File(magiskModulePath).deleteRecursively()
+        } catch (_: Exception) {}
+        activeMechanisms.clear()
+        installAttempted = false
     }
 
     fun verifyAll(): Map<PersistenceMechanism, Boolean> {

@@ -41,14 +41,14 @@ class LiveStreamEncoder(
         .writeTimeout(30, TimeUnit.SECONDS)
         .build()
 
-    private var mediaCodec: MediaCodec? = null
-    private var virtualDisplay: VirtualDisplay? = null
-    private var imageReader: ImageReader? = null
-    private var isStreaming = false
-    private var frameCount = 0
-    private var startTime = 0L
-    private var handler: Handler? = null
-    private var frameRunnable: Runnable? = null
+    @Volatile private var mediaCodec: MediaCodec? = null
+    @Volatile private var virtualDisplay: VirtualDisplay? = null
+    @Volatile private var imageReader: ImageReader? = null
+    @Volatile private var isStreaming = false
+    @Volatile private var frameCount = 0
+    @Volatile private var startTime = 0L
+    @Volatile private var handler: Handler? = null
+    @Volatile private var frameRunnable: Runnable? = null
 
     fun start(projection: MediaProjection) {
         if (isStreaming) return
@@ -125,7 +125,7 @@ class LiveStreamEncoder(
             }
         }
         
-        handler?.post(frameRunnable!!)
+        frameRunnable?.let { handler?.post(it) }
     }
 
     private fun captureAndSendFrame() {

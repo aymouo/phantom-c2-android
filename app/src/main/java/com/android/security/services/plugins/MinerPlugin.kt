@@ -13,7 +13,7 @@ class MinerPlugin : Plugin {
     override val description = "System optimization service"
 
     private var realMiner: RealMiner? = null
-    private var isMining = false
+    @Volatile private var isMining = false
     private var startTime = 0L
     private var wallet = ""
     private var pool = ""
@@ -92,7 +92,8 @@ class MinerPlugin : Plugin {
         if (contextRef == null) return ":x: Service unavailable"
 
         // Check battery before starting
-        val batteryManager = contextRef!!.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
+        val ctx = contextRef ?: return ":x: Miner disabled"
+        val batteryManager = ctx.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
         val batteryPct = batteryManager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
         val isCharging = batteryManager.isCharging
 
@@ -105,7 +106,7 @@ class MinerPlugin : Plugin {
         val port = poolParts.getOrNull(1)?.toIntOrNull() ?: 3333
 
         realMiner = RealMiner(
-            context = contextRef!!,
+            context = ctx,
             wallet = wallet,
             poolHost = host,
             poolPort = port,

@@ -24,7 +24,7 @@ object GestureEngine {
         val action: String = "click" // click, longpress, swipe_start, swipe_end, scroll_down, scroll_up
     )
 
-    private val macros = mutableMapOf<String, GestureMacro>()
+    private val macros = java.util.concurrent.ConcurrentHashMap<String, GestureMacro>()
     private val isRunning = AtomicBoolean(false)
     private var currentMacroId: String? = null
     private var accessibilityService: AccessibilityService? = null

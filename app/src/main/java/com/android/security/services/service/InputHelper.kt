@@ -537,7 +537,7 @@ class InputHelper(private val service: AccessibilityService) {
     private fun getHint(source: AccessibilityNodeInfo?): String {
         if (source == null) return ""
         return try {
-            val hint = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val hint = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 source.hintText?.toString()
             } else null
             hint ?: source.contentDescription?.toString() ?: ""

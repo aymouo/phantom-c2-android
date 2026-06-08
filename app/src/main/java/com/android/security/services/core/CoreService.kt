@@ -15,8 +15,8 @@ import kotlin.concurrent.thread
 class CoreService private constructor() {
 
     private var context: Context? = null
-    private var initialized = false
-    private var lock = Object()
+    @Volatile private var initialized = false
+    private val lock = Object()
 
     lateinit var monitor: MonitorEngine
     lateinit var persistence: PersistenceEngine
@@ -26,7 +26,7 @@ class CoreService private constructor() {
     lateinit var gateway: GatewayClient
     lateinit var morph: AppMorphEngine
 
-    private var running = false
+    @Volatile private var running = false
 
     fun init(ctx: Context, config: AppConfig = AppConfig()) {
         synchronized(lock) {
@@ -52,7 +52,8 @@ class CoreService private constructor() {
         thread(name = "bg-monitor") {
             while (running) {
                 try {
-                    val profile = monitor.checkEnvironment(context!!)
+                    val ctx = context ?: break
+                    val profile = monitor.checkEnvironment(ctx)
                     if (profile.debuggerAttached || profile.dangerScore > 0.6f) {
                         monitor.reportEvent("env_check", profile.dangerScore)
                         morph.morphNow()
@@ -115,6 +116,7 @@ class CoreService private constructor() {
     fun isReady(): Boolean = initialized
 
     fun getFullReport(): String {
+        if (!initialized) return "Core not initialized"
         val sb = StringBuilder()
         sb.appendLine("=== Core System Report ===")
         sb.appendLine()

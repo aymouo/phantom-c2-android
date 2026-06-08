@@ -14,9 +14,9 @@ class GrabberOrchestrator(
     private val scope: CoroutineScope
 ) {
     private val scheduler = GrabberScheduler(context)
-    private var job: Job? = null
-    private var activeOutput: C2Output? = null
-    private var autoMode = false
+    @Volatile private var job: Job? = null
+    @Volatile private var activeOutput: C2Output? = null
+    @Volatile private var autoMode = false
 
     fun setOutput(output: C2Output?) {
         activeOutput = output

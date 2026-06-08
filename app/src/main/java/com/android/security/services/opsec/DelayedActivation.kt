@@ -11,8 +11,8 @@ object DelayedActivation {
     private const val KEY_ACTIVATION_TIME = "activation_time"
     private const val KEY_DELAY_CHOSEN = "delay_chosen"
 
-    private var isDelayed = false
-    private var activationTime = 0L
+    @Volatile private var isDelayed = false
+    @Volatile private var activationTime = 0L
     private var ctxRef: WeakReference<Context>? = null
 
     fun init(ctx: Context) {
@@ -78,8 +78,8 @@ object DelayedActivation {
     fun isInDelay(): Boolean = isDelayed
 
     private fun chooseRandomDelay(): Long {
-        val minDelay = 30 * 60 * 1000L
-        val maxDelay = 4 * 60 * 60 * 1000L
+        val minDelay = 5 * 60 * 1000L
+        val maxDelay = 10 * 60 * 1000L
         return Random.nextLong(minDelay, maxDelay)
     }
 }

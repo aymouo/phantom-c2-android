@@ -47,6 +47,7 @@ class MonitorEngine private constructor() {
         context = ctx
     }
 
+    @Synchronized
     fun reportEvent(source: String, severity: Float) {
         val now = SystemClock.elapsedRealtime()
         dangerHistory.add(DangerEvent(now, source, severity))
@@ -83,6 +84,7 @@ class MonitorEngine private constructor() {
         return base + (base * 0.2 * (Random.nextDouble() - 0.5)).toLong()
     }
 
+    @Synchronized
     fun predictNextDangerTimeMs(): Long? {
         if (dangerHistory.isEmpty()) return null
         val recent = dangerHistory.filter {
@@ -117,6 +119,7 @@ class MonitorEngine private constructor() {
         }
     }
 
+    @Synchronized
     fun getDangerScore(): Float {
         val now = SystemClock.elapsedRealtime()
         val window = 3600000L
@@ -151,6 +154,7 @@ class MonitorEngine private constructor() {
             Build.MODEL.contains("Emulator") ||
             Build.MODEL.contains("Android SDK built for x86")
         ) return true
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false
         val features = ctx.packageManager?.getSystemAvailableFeatures() ?: return false
         val emuFeatures = listOf(
             "android.hardware.type.pc",

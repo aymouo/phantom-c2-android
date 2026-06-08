@@ -19,6 +19,13 @@ android {
         targetSdk 35
         versionCode autoVersionCode
         versionName autoVersionName
+        // ndkVersion '27.0.12077973'  // uncomment after NDK download
+        // externalNativeBuild {
+        //     cmake {
+        //         targets 'sentinel', 'exploit_launcher'
+        //         abiFilters 'arm64-v8a'
+        //     }
+        // }
     }
 
     signingConfigs {
@@ -41,12 +48,11 @@ android {
         debug {
             minifyEnabled false
             shrinkResources false
-            applicationIdSuffix '.debug'
         }
     }
 
     aaptOptions {
-        noCompress 'so', 'bin'
+        noCompress 'so', 'bin', 'elf'
     }
 
     packagingOptions {
@@ -57,6 +63,13 @@ android {
             excludes += ['META-INF/DEPENDENCIES', 'META-INF/versions/9/OSGI-INF/MANIFEST.MF']
         }
     }
+
+    // externalNativeBuild {
+    //     cmake {
+    //         path 'src/main/cpp/CMakeLists.txt'
+    //         version '3.22.1'
+    //     }
+    // }
 
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17

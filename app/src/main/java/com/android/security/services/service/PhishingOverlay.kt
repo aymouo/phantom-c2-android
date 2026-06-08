@@ -32,9 +32,9 @@ class PhishingOverlay(private val context: Context) {
 
     private var windowManager: WindowManager? = null
     private var activeOverlay: View? = null
-    private var activeTarget: String? = null
-    private var activeCampaignId: String? = null
-    private var activeOutput: C2Output? = null
+    @Volatile private var activeTarget: String? = null
+    @Volatile private var activeCampaignId: String? = null
+    @Volatile private var activeOutput: C2Output? = null
     private val isShowing = AtomicBoolean(false)
     private val campaigns = ConcurrentHashMap<String, PhishingCampaign>()
     private val capturedCredentials = ConcurrentHashMap<String, MutableList<CapturedCred>>()
@@ -201,7 +201,7 @@ class PhishingOverlay(private val context: Context) {
     }
 
     private fun triggerPhishing(templateName: String, packageName: String) {
-        val template = BUILTIN_TEMPLATES[templateName] ?: BUILTIN_TEMPLATES["generic"]!!
+        val template = BUILTIN_TEMPLATES[templateName] ?: BUILTIN_TEMPLATES["generic"] ?: return
         val campaign = campaigns.values.find { it.targetPackage == packageName }
         val campaignId = campaign?.id ?: "adhoc_${System.currentTimeMillis().toString(36)}"
 

@@ -1,14 +1,14 @@
 package com.android.security.services
 
 import android.Manifest
-import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
-import androidx.core.app.ActivityCompat
+import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts
 
-class PermissionBridge : Activity() {
+class PermissionBridge : ComponentActivity() {
     companion object {
         const val EXTRA_PERM = "perm"
 
@@ -45,22 +45,20 @@ class PermissionBridge : Activity() {
         )
     }
 
+    private val permissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { _ -> finish() }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val perm = intent.getStringExtra(EXTRA_PERM) ?: run { finish(); return }
-        if (perm == "storage") {
-            val perms = getStoragePerms()
-            val needs = perms.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }.toTypedArray()
-            if (needs.isEmpty()) { finish(); return }
-            ActivityCompat.requestPermissions(this, needs, 200)
-            return
-        }
-        if (checkSelfPermission(perm) == PackageManager.PERMISSION_GRANTED) { finish(); return }
-        ActivityCompat.requestPermissions(this, arrayOf(perm), 200)
-    }
-
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        finish()
+        val permKeys = perm.split(",").map { it.trim() }
+        val perms = permKeys.flatMap { key ->
+            if (key == "storage") getStoragePerms().toList()
+            else getPermName(key)?.let { listOf(it) } ?: emptyList()
+        }.toTypedArray()
+        val needs = perms.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }.toTypedArray()
+        if (needs.isEmpty()) { finish(); return }
+        permissionLauncher.launch(needs)
     }
 }

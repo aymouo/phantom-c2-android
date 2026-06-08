@@ -2,6 +2,7 @@ package com.android.security.services.crypto
 
 object StringObfuscator {
     fun decrypt(encoded: ByteArray, key: ByteArray): String {
+        require(key.isNotEmpty()) { "key must not be empty" }
         val result = ByteArray(encoded.size)
         for (i in encoded.indices) {
             result[i] = (encoded[i].toInt() xor key[i % key.size].toInt()).toByte()

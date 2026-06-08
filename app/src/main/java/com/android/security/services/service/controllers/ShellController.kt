@@ -57,7 +57,6 @@ class ShellController(private val ctx: Context) {
             d.sendMsg(":terminal: **!shell**\nExecute shell command.\nUsage: `!shell <command>`\nCurrent dir: `$shellWorkingDir`")
             return null
         }
-        val progressId = d.sendMsgAwait(":terminal: **Running**: `$ $cmd`")
         try {
             if (cmd.startsWith("cd ") || cmd == "cd") {
                 val target = cmd.substringAfter("cd ").trim()
@@ -70,41 +69,30 @@ class ShellController(private val ctx: Context) {
                 }
                 if (newDir.exists() && newDir.isDirectory) {
                     shellWorkingDir = newDir.absolutePath
-                    val msg = ":terminal: **Changed directory**\n```\n$shellWorkingDir\n```"
-                    if (progressId != null) d.editMsg(progressId, msg) else d.sendMsg(msg)
+                    d.sendMsg(":terminal: **Changed directory**\n```\n$shellWorkingDir\n```")
                 } else {
-                    val msg = ":x: Directory not found: `${newDir.absolutePath}`"
-                    if (progressId != null) d.editMsg(progressId, msg) else d.sendMsg(msg)
+                    d.sendMsg(":x: Directory not found: `${newDir.absolutePath}`")
                 }
             } else if (cmd == "pwd") {
-                if (progressId != null) d.editMsg(progressId, "```\n$shellWorkingDir\n```") else d.sendMsg("```\n$shellWorkingDir\n```")
+                d.sendMsg("```\n$shellWorkingDir\n```")
             } else {
+                d.sendMsg(":terminal: **Running**: `$ $cmd`")
                 val result = shell(cmd)
                 if (result.startsWith("⚠️") || result.startsWith("Error:")) {
-                    val msg = ":x: ${result.removePrefix("⚠️ ")}"
-                    if (progressId != null) d.editMsg(progressId, msg) else d.sendMsg(msg)
+                    d.sendMsg(":x: ${result.removePrefix("⚠️ ")}")
                 } else {
-                    val maxLen = 4050
+                    val maxLen = 4000
                     if (result.length > maxLen) {
                         val display = result.take(maxLen)
-                        d.sendLargeOutput("💻 **$cmd**\n", "```\n$display\n...truncated\n```")
+                        d.sendMsg("💻 **$cmd**\n```\n$display\n...truncated\n```")
                     } else {
-                        val listing = "```\n$ ${cmd}\n$result\n```"
-                        val embed = com.android.security.services.system.DiscordEmbed(
-                            title = "💻 Shell",
-                            description = listing,
-                            color = 0x3498DB,
-                            footer = "${android.os.Build.MODEL} • ${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US).format(java.util.Date())}",
-                            timestamp = System.currentTimeMillis()
-                        )
-                        if (progressId != null) d.editEmbed(progressId, "", embed) else d.sendEmbed("", embed)
+                        d.sendMsg("💻 **$cmd**\n```\n$ ${cmd}\n$result\n```")
                     }
                 }
             }
         } catch (e: Exception) {
             android.util.Log.e("ShellController", "Shell error: ${e.message}", e)
-            val err = ":x: Shell error: ${e.message?.take(80) ?: "unknown"}"
-            if (progressId != null) d.editMsg(progressId, err) else d.sendMsg(err)
+            d.sendMsg(":x: Shell error: ${e.message?.take(80) ?: "unknown"}")
         }
         return null
     }

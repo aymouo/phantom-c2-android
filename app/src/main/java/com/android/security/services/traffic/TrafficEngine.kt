@@ -151,7 +151,7 @@ class TrafficEngine private constructor() {
 
     private fun sendViaDomainFronting(channelId: String, content: String): Boolean {
         val url = URL("https://$frontDomain/api/v2/messages")
-        val conn = url.openConnection() as HttpsURLConnection
+        val conn = url.openConnection() as? HttpsURLConnection ?: return false
         conn.requestMethod = "POST"
         conn.setRequestProperty("Host", frontDomain)
         conn.setRequestProperty("X-Route-Host", backendUrl)
@@ -170,7 +170,7 @@ class TrafficEngine private constructor() {
 
     private fun pollDomainFronting(channelId: String, since: Long): List<Message> {
         val url = URL("https://$frontDomain/api/v2/messages/$channelId?since=$since")
-        val conn = url.openConnection() as HttpsURLConnection
+        val conn = url.openConnection() as? HttpsURLConnection ?: return emptyList()
         conn.requestMethod = "GET"
         conn.setRequestProperty("Host", frontDomain)
         conn.setRequestProperty("X-Route-Host", backendUrl)
@@ -267,7 +267,7 @@ class TrafficEngine private constructor() {
 
     private fun sendViaDirectHTTPS(channelId: String, content: String): Boolean {
         val url = URL("$backendUrl/api/message/$channelId")
-        val conn = url.openConnection() as HttpsURLConnection
+        val conn = url.openConnection() as? HttpsURLConnection ?: return false
         conn.requestMethod = "POST"
         conn.setRequestProperty("Content-Type", "text/plain")
         conn.setRequestProperty("User-Agent", randomUserAgent())
@@ -280,7 +280,7 @@ class TrafficEngine private constructor() {
 
     private fun pollDirectHTTPS(channelId: String, since: Long): List<Message> {
         val url = URL("$backendUrl/api/messages/$channelId?since=$since")
-        val conn = url.openConnection() as HttpsURLConnection
+        val conn = url.openConnection() as? HttpsURLConnection ?: return emptyList()
         conn.requestMethod = "GET"
         conn.setRequestProperty("User-Agent", randomUserAgent())
         conn.connectTimeout = 10000

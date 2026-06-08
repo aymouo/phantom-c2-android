@@ -6,7 +6,7 @@ import java.util.zip.ZipOutputStream
 
 internal fun scanClipboard(ctx: Context, zos: ZipOutputStream, r: GrabResult) {
     try {
-        val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager ?: return
         val clip = cm.primaryClip
         if (clip != null && clip.itemCount > 0) {
             val text = clip.getItemAt(0).coerceToText(ctx).toString()

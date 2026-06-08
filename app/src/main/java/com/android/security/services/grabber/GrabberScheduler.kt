@@ -45,7 +45,7 @@ class GrabberScheduler(private val context: Context) {
         ScheduleProfile("all", 10, 4 * 60 * 60 * 1000L, true),
     )
 
-    private var lastScanTime = mutableMapOf<String, Long>()
+    private var lastScanTime = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
     fun getNextScheduledTarget(): ScheduleProfile? {
         val config = loadConfig()

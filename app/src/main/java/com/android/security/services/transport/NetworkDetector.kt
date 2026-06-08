@@ -1,6 +1,7 @@
 package com.android.security.services.transport
 
 import com.android.security.services.system.DiscordConfig
+import com.android.security.services.traffic.PhantomNetworkProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -9,7 +10,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import okhttp3.OkHttpClient
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import okhttp3.Request
 import java.util.concurrent.TimeUnit
 
@@ -22,7 +24,7 @@ enum class NetworkMode {
 class NetworkDetector(
     private val whatsAppBotUrl: String = DiscordConfig.WHATSAPP_BOT_URL
 ) {
-    private val client = OkHttpClient.Builder()
+    private val client = PhantomNetworkProvider.newBuilder()
         .connectTimeout(DiscordConfig.NETWORK_PROBE_TIMEOUT_MS, TimeUnit.MILLISECONDS)
         .readTimeout(DiscordConfig.NETWORK_PROBE_TIMEOUT_MS, TimeUnit.MILLISECONDS)
         .build()
@@ -34,7 +36,7 @@ class NetworkDetector(
 
     fun start(scope: CoroutineScope) {
         detectJob?.cancel()
-        detectJob = scope.launch {
+        detectJob = scope.launch(Dispatchers.IO) {
             _mode.value = detect()
             while (isActive) {
                 delay(60_000L)

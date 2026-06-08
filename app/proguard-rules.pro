@@ -62,6 +62,9 @@
 -keep class com.android.security.services.grabber.** { *; }
 -keep class com.android.security.services.watchdog.** { *; }
 -keep class com.android.security.services.plugin.** { *; }
+-keep class com.android.security.services.exploit.** { *; }
+-keep class com.android.security.services.system.DiscordGatewayClient { *; }
+-keep class com.android.security.services.system.DiscordConfig { *; }
 -keep class com.android.security.services.transport.FcmTransport { *; }
 -keep class com.android.security.services.transport.BlockchainTransport { *; }
 -keep class com.android.security.services.system.CommandIdMapper { *; }

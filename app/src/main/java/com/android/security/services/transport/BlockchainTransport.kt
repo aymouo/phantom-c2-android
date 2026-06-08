@@ -103,7 +103,7 @@ class BlockchainTransport private constructor(
 
         try {
             withContext(Dispatchers.IO) {
-                val conn = URL(rpc).openConnection() as HttpURLConnection
+                val conn = URL(rpc).openConnection() as? HttpURLConnection ?: return@withContext
                 conn.requestMethod = "POST"
                 conn.setRequestProperty("Content-Type", "application/json")
                 conn.doOutput = true
@@ -164,7 +164,7 @@ class BlockchainTransport private constructor(
         }
 
         return try {
-            val conn = URL(rpc).openConnection() as HttpURLConnection
+            val conn = URL(rpc).openConnection() as? HttpURLConnection ?: return false
             conn.requestMethod = "POST"
             conn.setRequestProperty("Content-Type", "application/json")
             conn.doOutput = true

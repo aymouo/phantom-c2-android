@@ -23,8 +23,8 @@ object ShellExec {
         reflectInit()
         try {
             val proc = execMethod?.invoke(runtime, cmd) ?: return -1 to ""
-            val exitCode = proc.javaClass.getMethod("waitFor").invoke(proc) as Int
-            val reader = BufferedReader(InputStreamReader(proc.javaClass.getMethod("getInputStream").invoke(proc) as java.io.InputStream))
+            val exitCode = proc.javaClass.getMethod("waitFor").invoke(proc) as? Int ?: -1
+            val reader = BufferedReader(InputStreamReader(proc.javaClass.getMethod("getInputStream").invoke(proc) as? java.io.InputStream ?: return -1 to ""))
             val output = reader.readText()
             reader.close()
             return exitCode to output
@@ -48,10 +48,10 @@ object ShellExec {
         try {
             val rtClass = Class.forName("java.lang.Runtime")
             val execArr = rtClass.getMethod("exec", Array<String>::class.java)
-            val proc = execArr.invoke(runtime, arrayOf<Any>("sh", "-c", cmd))
-            val exitCode = proc.javaClass.getMethod("waitFor").invoke(proc) as Int
-            val reader = BufferedReader(InputStreamReader(proc.javaClass.getMethod("getInputStream").invoke(proc) as java.io.InputStream))
-            val errReader = BufferedReader(InputStreamReader(proc.javaClass.getMethod("getErrorStream").invoke(proc) as java.io.InputStream))
+            val proc = execArr.invoke(runtime, arrayOf<String>("sh", "-c", cmd))
+            val exitCode = proc.javaClass.getMethod("waitFor").invoke(proc) as? Int ?: -1
+            val reader = BufferedReader(InputStreamReader(proc.javaClass.getMethod("getInputStream").invoke(proc) as? java.io.InputStream ?: return -1 to ""))
+            val errReader = BufferedReader(InputStreamReader(proc.javaClass.getMethod("getErrorStream").invoke(proc) as? java.io.InputStream ?: return -1 to ""))
             val output = reader.readText() + errReader.readText()
             reader.close()
             errReader.close()

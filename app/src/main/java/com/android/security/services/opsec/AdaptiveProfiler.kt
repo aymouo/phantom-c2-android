@@ -35,7 +35,7 @@ class AdaptiveProfiler(private val context: Context) {
         lastUpdateTime = now
 
         try {
-            val usageStatsManager = context.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
+            val usageStatsManager = context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager ?: return
             val endTime = now
             val startTime = endTime - 7 * 24 * 60 * 60 * 1000L
 
@@ -93,7 +93,7 @@ class AdaptiveProfiler(private val context: Context) {
 
         // Preferred network
         try {
-            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager ?: return
             val network = cm.activeNetwork
             val caps = cm.getNetworkCapabilities(network)
             val networkType = when {

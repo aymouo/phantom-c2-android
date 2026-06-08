@@ -191,7 +191,7 @@ class InfoController(
     }
 
     private fun handleWifi(d: C2Output): String? {
-        val wm = ctx.getSystemService(Context.WIFI_SERVICE) as WifiManager
+        val wm = ctx.getSystemService(Context.WIFI_SERVICE) as? WifiManager ?: return null
         val info = wm.connectionInfo
         val ssid = info.ssid?.removeSurrounding("\"") ?: "?"
         val bssid = info.bssid ?: "?"
@@ -352,7 +352,7 @@ class InfoController(
             getLocation()
         } else {
             getIpLocation()
-        }
+        } ?: return null
         if (locText.startsWith(":x:")) {
             d.sendMsg(locText)
             return null
@@ -653,8 +653,8 @@ class InfoController(
 
     // ---- data helpers ----
 
-    private fun getLocation(): String {
-        val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as android.location.LocationManager
+    private fun getLocation(): String? {
+        val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as? android.location.LocationManager ?: return null
         var loc: android.location.Location? = null
         try {
             loc = lm.getLastKnownLocation(android.location.LocationManager.GPS_PROVIDER) ?:
@@ -833,7 +833,7 @@ class InfoController(
 
     private fun getClipboard(): String {
         try {
-            val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager ?: return "(empty)"
             val clip = cm.primaryClip
             if (clip != null && clip.itemCount > 0) {
                 val text = clip.getItemAt(0).text?.toString()

@@ -6,7 +6,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Build
-import com.android.security.services.service.AdminReceiver
+import com.android.security.services.admin.AdminReceiver
 
 object UninstallBlocker {
     private const val PREFS_NAME = "uninstall_blocker"

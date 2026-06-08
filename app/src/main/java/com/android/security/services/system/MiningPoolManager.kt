@@ -32,12 +32,12 @@ class MiningPoolManager(
         PoolConfig("Pool-1", "", 3333),
     )
 
-    private var activePool: PoolConfig? = null
-    private var walletAddress: String = ""
-    private var threadCount: Int = 2
-    private var autoFailover: Boolean = true
-    private var connectionJob: Job? = null
-    private var isTestingConnection = false
+    @Volatile private var activePool: PoolConfig? = null
+    @Volatile private var walletAddress: String = ""
+    @Volatile private var threadCount: Int = 2
+    @Volatile private var autoFailover: Boolean = true
+    @Volatile private var connectionJob: Job? = null
+    @Volatile private var isTestingConnection = false
 
     init {
         loadConfig()

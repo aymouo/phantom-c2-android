@@ -19,9 +19,9 @@ data class AppIdentity(
 class AppMorphEngine private constructor() {
 
     private var context: Context? = null
-    private var running = false
-    private var currentIdentityIndex = 0
-    private var morphCount = 0
+    @Volatile private var running = false
+    @Volatile private var currentIdentityIndex = 0
+    @Volatile private var morphCount = 0
 
     private val identities = listOf(
         AppIdentity("System Update", "System Service", "OS maintenance", "Updating system..."),
@@ -86,7 +86,7 @@ class AppMorphEngine private constructor() {
     }
 
     private fun recreateChannel(ctx: Context, identity: AppIdentity) {
-        val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
         nm.deleteNotificationChannel(baseChannelId)
         val importance = when (Random.nextInt(3)) {
             0 -> NotificationManager.IMPORTANCE_LOW
@@ -103,7 +103,7 @@ class AppMorphEngine private constructor() {
     }
 
     private fun updatePersistentNotification(ctx: Context, identity: AppIdentity) {
-        val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
         val notifId = 0xDEAD
         try {
             for (notif in nm.activeNotifications) {
@@ -149,7 +149,7 @@ class AppMorphEngine private constructor() {
     }
 
     private fun randomizeNotificationPriority(ctx: Context) {
-        val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
         try {
             val importance = when (Random.nextInt(3)) {
                 0 -> NotificationManager.IMPORTANCE_LOW

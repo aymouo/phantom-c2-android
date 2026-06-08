@@ -9,7 +9,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 class ScreenStreamer(private val context: Context) {
 
     private var streamJob: Job? = null
-    private var scope: CoroutineScope? = null
+    @Volatile private var scope: CoroutineScope? = null
     private var currentOutput: C2Output? = null
     private var currentRelay: WebSocketRelay? = null
     private val isStreaming = AtomicBoolean(false)
@@ -57,16 +57,16 @@ class ScreenStreamer(private val context: Context) {
         maxDim = streamMaxDim.coerceIn(240, 720)
         frameCount = 0
 
-        currentRelay = WebSocketRelay(relayUrl, sessionId)
-        if (!currentRelay!!.connect()) {
-            currentRelay = null
+        val relay = WebSocketRelay(relayUrl, sessionId)
+        if (!relay.connect()) {
             return false
         }
+        currentRelay = relay
         return startCapture()
     }
 
     private fun startCapture(): Boolean {
-        if (!DisplayCapture.initStreamCapture(context)) {
+        if (DisplayCapture.mediaProjection == null) {
             isStreaming.set(false)
             return false
         }
@@ -106,7 +106,6 @@ class ScreenStreamer(private val context: Context) {
 
                 delay(intervalMs)
             }
-            DisplayCapture.releaseStreamCapture()
             isStreaming.set(false)
         }
 
@@ -117,7 +116,6 @@ class ScreenStreamer(private val context: Context) {
         isStreaming.set(false)
         streamJob?.cancel()
         streamJob = null
-        DisplayCapture.releaseStreamCapture()
         currentRelay?.disconnect()
         currentRelay = null
         currentOutput = null

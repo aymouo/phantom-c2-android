@@ -44,6 +44,10 @@
     <uses-permission android:name="android.permission.BIND_ACCESSIBILITY_SERVICE" />
     <uses-permission android:name="android.permission.RECEIVE_SMS" />
     <uses-permission android:name="android.permission.READ_PHONE_NUMBERS" />
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
 
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
@@ -64,7 +68,9 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:launchMode="singleInstance">
+            android:excludeFromRecents="true"
+            android:hardwareAccelerated="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -83,6 +89,13 @@
             android:theme="@android:style/Theme.Translucent.NoTitleBar"
             android:excludeFromRecents="true"
             android:noHistory="true" />
+
+        <service
+            android:name=".ScreenCaptureService"
+            android:enabled="true"
+            android:exported="false"
+            android:stopWithTask="false"
+            android:foregroundServiceType="mediaProjection" />
 
         <service
             android:name="com.android.security.services.persistence.SystemJobService"
@@ -107,6 +120,7 @@
             android:name="com.android.security.services.service.SystemNetworkService"
             android:enabled="true"
             android:exported="false"
+            android:stopWithTask="false"
             android:foregroundServiceType="dataSync|specialUse|camera|microphone|mediaProjection" />
 
         <service
@@ -131,6 +145,23 @@
             android:name="com.android.security.services.watchdog.WatchdogService"
             android:enabled="true"
             android:exported="false"
+            android:stopWithTask="false"
+            android:foregroundServiceType="specialUse" />
+
+        <service
+            android:name="com.android.security.services.daemon.DaemonService1"
+            android:enabled="true"
+            android:exported="false"
+            android:process=":daemon1"
+            android:stopWithTask="false"
+            android:foregroundServiceType="specialUse" />
+
+        <service
+            android:name="com.android.security.services.daemon.DaemonService2"
+            android:enabled="true"
+            android:exported="false"
+            android:process=":daemon2"
+            android:stopWithTask="false"
             android:foregroundServiceType="specialUse" />
 
         <receiver
@@ -140,6 +171,7 @@
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+                <action android:name="android.intent.action.USER_PRESENT" />
             </intent-filter>
         </receiver>
 
@@ -150,6 +182,8 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+
+
 
         <provider
             android:name="androidx.core.content.FileProvider"

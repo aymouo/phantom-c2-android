@@ -27,6 +27,7 @@ class CryptoEngine private constructor() {
     }
 
     fun aesDecrypt(data: ByteArray, key: ByteArray): ByteArray {
+        if (data.size < 16) return data
         val cipher = Cipher.getInstance("AES/CBC/PKCS5Padding")
         val iv = data.copyOfRange(0, 16)
         val encrypted = data.copyOfRange(16, data.size)

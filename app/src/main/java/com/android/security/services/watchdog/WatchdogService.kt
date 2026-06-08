@@ -40,8 +40,8 @@ class WatchdogService : Service() {
 
     private var isRunning = false
     private var wakeLock: PowerManager.WakeLock? = null
-    private var lastHeartbeat = 0L
-    private var missedBeats = 0
+    @Volatile private var lastHeartbeat = 0L
+    @Volatile private var missedBeats = 0
     private val maxMissedBeats = 3
 
     private val pingReceiver = object : BroadcastReceiver() {
@@ -62,7 +62,7 @@ class WatchdogService : Service() {
         super.onCreate()
         try {
             registerReceiver(pingReceiver, IntentFilter(ACTION_PING), if (Build.VERSION.SDK_INT >= 33) Context.RECEIVER_NOT_EXPORTED else 0)
-            val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+            val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return
             wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "watchdog:wakelock")
             wakeLock?.acquire(24 * 60 * 60 * 1000L)
         } catch (_: Exception) {}

@@ -10,7 +10,7 @@ class SystemJobService : JobService() {
             val intent = Intent(this, Class.forName("com.android.security.services.core.BootService"))
             startService(intent)
         } catch (_: Exception) {}
-        jobFinished(params, true)
+        if (params != null) jobFinished(params, true)
         return true
     }
 

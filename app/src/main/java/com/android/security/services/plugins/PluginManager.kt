@@ -5,8 +5,8 @@ import org.json.JSONObject
 import java.io.File
 
 object PluginManager {
-    private val plugins = mutableMapOf<String, Plugin>()
-    private val config = mutableMapOf<String, PluginConfig>()
+    private val plugins = java.util.concurrent.ConcurrentHashMap<String, Plugin>()
+    private val config = java.util.concurrent.ConcurrentHashMap<String, PluginConfig>()
     
     data class PluginConfig(
         val enabled: Boolean,

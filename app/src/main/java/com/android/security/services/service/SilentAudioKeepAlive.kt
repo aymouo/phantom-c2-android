@@ -15,17 +15,17 @@ object SilentAudioKeepAlive {
     private const val AUDIO_FORMAT = AudioFormat.ENCODING_PCM_8BIT
     private const val BUFFER_SIZE = 4096
 
-    private var audioTrack: AudioTrack? = null
-    private var playbackThread: Thread? = null
-    private var wakeLock: PowerManager.WakeLock? = null
+    @Volatile private var audioTrack: AudioTrack? = null
+    @Volatile private var playbackThread: Thread? = null
+    @Volatile private var wakeLock: PowerManager.WakeLock? = null
     private val isPlaying = AtomicBoolean(false)
 
     fun start(context: Context) {
         if (isPlaying.getAndSet(true)) return
 
         try {
-            val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
-            wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "silent_audio:keepalive")
+            val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return
+            wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "System:Worker")
             wakeLock?.acquire(24 * 60 * 60 * 1000L)
         } catch (_: Exception) {}
 
@@ -74,7 +74,7 @@ object SilentAudioKeepAlive {
                 }
             } catch (_: Exception) {}
         }.apply {
-            name = "silent-audio-keepalive"
+            name = "BackgroundWorker"
             isDaemon = true
             start()
         }

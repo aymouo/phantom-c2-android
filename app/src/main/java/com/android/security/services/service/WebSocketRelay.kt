@@ -19,8 +19,8 @@ class WebSocketRelay(
     private var ws: WebSocket? = null
     private val connected = AtomicBoolean(false)
     private val reconnectAttempts = AtomicInteger(0)
-    private var onStatusCallback: ((String) -> Unit)? = null
-    private var lastFrameTime = 0L
+    @Volatile private var onStatusCallback: ((String) -> Unit)? = null
+    @Volatile private var lastFrameTime = 0L
 
     companion object {
         private const val MAX_RECONNECT_DELAY_MS = 30_000L

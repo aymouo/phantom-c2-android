@@ -8,7 +8,7 @@ import java.security.cert.CertificateFactory
 import java.util.Base64
 
 object IntegrityCheck {
-    private var passed = false
+    @Volatile private var passed = false
 
     fun verify(ctx: Context): Boolean {
         if (passed) return true

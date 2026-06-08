@@ -60,7 +60,7 @@ class GatewayWebSocket(
     @Volatile var fatalError = false
     @Volatile var gaveUpAt = 0L
     @Volatile private var lastHeartbeatAck = 0L
-    private var connectVersion = 0L
+    @Volatile private var connectVersion = 0L
     private var monitorStarted = false
 
     fun isConnected(): Boolean = ws != null && !callbacks.isClosing() && !fatalError
@@ -158,7 +158,7 @@ class GatewayWebSocket(
             }
             when (op) {
                 OP_HELLO -> {
-                    val hello = d as JSONObject
+                    val hello = d as? JSONObject ?: return
                     heartbeatInterval = hello.optLong("heartbeat_interval", 41250)
                     reconnectJob?.cancel()
                     if (resuming && sessionId != null) {

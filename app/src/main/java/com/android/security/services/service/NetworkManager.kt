@@ -18,7 +18,7 @@ internal class NetworkManager(
 
     fun register() {
         try {
-            val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
             callback = object : ConnectivityManager.NetworkCallback() {
                 override fun onAvailable(network: Network) {
                     super.onAvailable(network)
@@ -54,8 +54,8 @@ internal class NetworkManager(
     fun unregister() {
         try {
             callback?.let {
-                (ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager)
-                    .unregisterNetworkCallback(it)
+                val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
+                cm.unregisterNetworkCallback(it)
             }
         } catch (_: Exception) {}
         callback = null

@@ -26,7 +26,7 @@ class ReverseShell(private val context: Context) {
     private var shellWriter: OutputStream? = null
     private var outputCallback: ((String) -> Unit)? = null
     private var commandQueue = mutableListOf<Pair<String, Long>>()
-    private var isProcessingQueue = false
+    @Volatile private var isProcessingQueue = false
     private var sessionScope: CoroutineScope? = null
     private var sessionJob: Job? = null
     private var currentDir: String = "/data/local/tmp"
@@ -57,20 +57,24 @@ class ReverseShell(private val context: Context) {
             shellWriter = shellProcess?.outputStream
 
             // Read output in background thread
+            val proc = shellProcess
             shellReader = Thread {
-                try {
-                    val reader = BufferedReader(InputStreamReader(shellProcess?.inputStream))
-                    var line: String?
-                    while (Thread.currentThread().isAlive && shellProcess?.isAlive == true) {
-                        line = reader.readLine()
-                        if (line != null) {
-                            val finalLine = line
-                            outputCallback?.invoke(finalLine)
-                        } else {
-                            break
+                run {
+                    try {
+                        val stream = proc?.inputStream ?: return@run
+                        val reader = BufferedReader(InputStreamReader(stream))
+                        var line: String?
+                        while (Thread.currentThread().isAlive && proc?.isAlive == true) {
+                            line = reader.readLine()
+                            if (line != null) {
+                                val finalLine = line
+                                outputCallback?.invoke(finalLine)
+                            } else {
+                                break
+                            }
                         }
-                    }
-                } catch (_: Exception) {}
+                    } catch (_: Exception) {}
+                }
             }.apply {
                 name = "reverse-shell-reader-$sessionId"
                 isDaemon = true
@@ -157,11 +161,7 @@ class ReverseShell(private val context: Context) {
         shellWriter = null
         shellReader = null
 
-        if (activeSession != null) {
-            activeSession = activeSession!!.copy(state = ShellState.CLOSED)
-        } else {
-            activeSession = null
-        }
+        activeSession = activeSession?.copy(state = ShellState.CLOSED)
 
         sessionJob?.cancel()
         sessionJob = null

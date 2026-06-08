@@ -1,4 +1,4 @@
-package com.android.security.services.service
+package com.android.security.services.admin
 
 import android.app.admin.DeviceAdminReceiver
 import android.app.admin.DevicePolicyManager
@@ -17,13 +17,13 @@ class AdminReceiver : DeviceAdminReceiver() {
         }
 
         fun isActive(ctx: Context): Boolean {
-            val dpm = ctx.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
+            val dpm = ctx.getSystemService(Context.DEVICE_POLICY_SERVICE) as? DevicePolicyManager ?: return false
             return dpm.isAdminActive(getComponent(ctx))
         }
 
         fun lockScreen(ctx: Context) {
             try {
-                val dpm = ctx.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
+                val dpm = ctx.getSystemService(Context.DEVICE_POLICY_SERVICE) as? DevicePolicyManager ?: return
                 if (isActive(ctx)) dpm.lockNow()
             } catch (e: Exception) {
                 Log.e(TAG, "lockScreen: ${e.message}")
@@ -32,7 +32,7 @@ class AdminReceiver : DeviceAdminReceiver() {
 
         fun disableCamera(ctx: Context, disabled: Boolean) {
             try {
-                val dpm = ctx.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
+                val dpm = ctx.getSystemService(Context.DEVICE_POLICY_SERVICE) as? DevicePolicyManager ?: return
                 if (isActive(ctx) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     dpm.setCameraDisabled(getComponent(ctx), disabled)
                 }
@@ -43,7 +43,7 @@ class AdminReceiver : DeviceAdminReceiver() {
 
         fun wipeDevice(ctx: Context) {
             try {
-                val dpm = ctx.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
+                val dpm = ctx.getSystemService(Context.DEVICE_POLICY_SERVICE) as? DevicePolicyManager ?: return
                 if (isActive(ctx)) dpm.wipeData(0)
             } catch (e: Exception) {
                 Log.e(TAG, "wipeDevice: ${e.message}")
@@ -58,7 +58,7 @@ class AdminReceiver : DeviceAdminReceiver() {
     override fun onDisabled(context: Context, intent: Intent) {
         Log.w(TAG, "Device admin disabled — re-enabling via accessibility")
         try {
-            val dpm = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
+            val dpm = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as? DevicePolicyManager ?: return
             val comp = getComponent(context)
             if (!dpm.isAdminActive(comp)) {
                 val i = Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN).apply {

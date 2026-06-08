@@ -53,7 +53,7 @@ class StealthEngine private constructor() {
     fun getCurrentSSID(): String {
         val ctx = context ?: return ""
         return try {
-            val wm = ctx.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+            val wm = ctx.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager ?: return ""
             val info = wm.connectionInfo
             info?.ssid?.replace("\"", "") ?: ""
         } catch (_: Exception) { "" }
