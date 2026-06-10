@@ -21,6 +21,7 @@ class CrashEngine(
     fun setOutput(o: Any?) {}
 
     fun getCrashCount(): Int = crashCount
+    fun getAnrCount(): Int = 0
 
     fun init() {
         previousHandler = Thread.getDefaultUncaughtExceptionHandler()

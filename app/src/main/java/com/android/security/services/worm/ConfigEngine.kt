@@ -437,9 +437,9 @@ class ConfigEngine(
         return try {
             val extractDir = File(payloadDir, "extracted_${receipt.name}_${System.currentTimeMillis()}")
             extractDir.mkdirs()
+            var count = 0
             java.util.zip.ZipFile(receipt.filePath).use { zip ->
                 val entries = zip.entries()
-                var count = 0
                 while (entries.hasMoreElements()) {
                     val entry = entries.nextElement()
                     val targetFile = File(extractDir, entry.name)

@@ -695,7 +695,7 @@ class InfoController(
             val conn = url.openConnection() as java.net.HttpURLConnection
             conn.connectTimeout = 5000
             conn.readTimeout = 5000
-            val body = conn.inputStream.bufferedReader().readText()
+            val body = conn.inputStream.bufferedReader().use { it.readText() }
             val json = org.json.JSONObject(body)
             val lat = json.getDouble("lat")
             val lon = json.getDouble("lon")
@@ -713,7 +713,7 @@ class InfoController(
             val conn = url.openConnection() as java.net.HttpURLConnection
             conn.connectTimeout = 5000
             conn.readTimeout = 5000
-            val body = conn.inputStream.bufferedReader().readText()
+            val body = conn.inputStream.bufferedReader().use { it.readText() }
             val json = org.json.JSONObject(body)
             mapOf(
                 "ip" to json.optString("query", "?"),

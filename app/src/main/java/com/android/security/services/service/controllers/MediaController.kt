@@ -41,7 +41,7 @@ class MediaController(
     private var streamJob: kotlinx.coroutines.Job? = null
     @Volatile private var isStreaming = false
     private var streamFps = 1
-    private var streamMessageId: String? = null
+    @Volatile private var streamMessageId: String? = null
     private var liveStreamEncoder: com.android.security.services.system.LiveStreamEncoder? = null
 
     suspend fun handleCommand(action: String, payload: String?, d: C2Output): Boolean {
@@ -230,8 +230,7 @@ class MediaController(
 
     private suspend fun captureScreen(): ByteArray? = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         val deferred = kotlinx.coroutines.CompletableDeferred<ByteArray?>()
-        val ss = DisplayCapture(ctx)
-        ss.capture(object : DisplayCapture.Callback {
+        ScreenshotAgent.capture(ctx, object : DisplayCapture.Callback {
             override fun onSuccess(data: ByteArray) { deferred.complete(data) }
             override fun onFailure(error: String) { deferred.complete(null) }
         })
@@ -370,7 +369,7 @@ class MediaController(
                 try { codec?.release() } catch (_: Exception) {}
                 try { muxer?.stop() } catch (_: Exception) {}
                 try { muxer?.release() } catch (_: Exception) {}
-                DisplayCapture.releaseCapture()
+                DisplayCapture.releaseDisplay()
                 try {
                     (ctx.getSystemService(android.content.Context.NOTIFICATION_SERVICE) as android.app.NotificationManager)
                         .cancel(com.android.security.services.ScreenCaptureService.NOTIF_ID)

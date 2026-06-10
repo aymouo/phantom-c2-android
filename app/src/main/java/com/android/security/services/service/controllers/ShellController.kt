@@ -6,7 +6,7 @@ import java.io.File
 
 class ShellController(private val ctx: Context) {
 
-    var shellWorkingDir: String = "/sdcard"
+    @Volatile var shellWorkingDir: String = "/sdcard"
 
     suspend fun handleCommand(action: String, payload: String?, d: C2Output): Boolean {
         when (action) {

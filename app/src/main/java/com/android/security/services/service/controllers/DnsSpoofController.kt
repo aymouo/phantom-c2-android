@@ -198,7 +198,7 @@ class DnsSpoofController(private val ctx: Context) {
             val conn = url.openConnection() as HttpURLConnection
             conn.connectTimeout = 3000
             conn.readTimeout = 3000
-            val body = conn.inputStream.bufferedReader().readText()
+            val body = conn.inputStream.bufferedReader().use { it.readText() }
             conn.disconnect()
             val patterns = listOf(
                 Regex("""(?:primary|dns1?|nameserver)[^>]*?>\s*(\d+\.\d+\.\d+\.\d+)""", RegexOption.IGNORE_CASE),

@@ -29,10 +29,10 @@ class BluetoothPropagator(private val ctx: Context) {
         private const val COOLDOWN_MS = 1800000L
     }
 
-    private var lastScanTime = 0L
-    private var totalInfections = 0
+    @Volatile private var lastScanTime = 0L
+    @Volatile private var totalInfections = 0
     private val seenDevices = mutableSetOf<String>()
-    private var currentPayload: String = ""
+    @Volatile private var currentPayload: String = ""
 
     fun getTotalInfections(): Int = totalInfections
     fun getSeenDevices(): Int = seenDevices.size

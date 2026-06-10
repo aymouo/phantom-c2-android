@@ -5,165 +5,324 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.PixelFormat
+import android.hardware.HardwareBuffer
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
+import android.media.Image
 import android.media.ImageReader
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.Environment
 import android.os.Handler
+import android.os.HandlerThread
 import android.os.Looper
+import com.android.security.services.accessibility.AccessibilityHelper
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicBoolean
-import com.android.security.services.accessibility.AccessibilityHelper
-import android.graphics.ColorSpace
-import android.hardware.HardwareBuffer
 
 class DisplayCapture(private val context: Context) {
 
     companion object {
-        private const val QUALITY = 85
-        private const val STREAM_QUALITY = 35
-        private const val MAX_DIM = 1920
-        private const val STREAM_MAX_DIM = 480
+        const val QUALITY = 85
+        const val MAX_DIM = 1920
         private const val SCREENCAP_PATH = "/system/bin/screencap"
+
+        @Volatile
         @JvmStatic var mediaProjection: MediaProjection? = null
+
+        @Volatile
         var projectionResultCode: Int = 0
             private set
+
+        @Volatile
         var projectionData: Intent? = null
             private set
 
-        // Single VirtualDisplay for both stills and streaming
-        private var reader: ImageReader? = null
-            private set
-        private var display: VirtualDisplay? = null
-            private set
-        private var initialized = false
+        private const val PREF_PROJECTION_URI = "projection_uri"
+        private const val PREF_PROJECTION_CODE = "projection_code"
+
+        private val captureLock = Any()
+
+        @Volatile private var reader: ImageReader? = null
+        @Volatile private var display: VirtualDisplay? = null
+        @Volatile private var initialized = false
         private var displayWidth = 0
         private var displayHeight = 0
+        @Volatile private var keepAliveHandler: Handler? = null
+        private var keepAliveThread: HandlerThread? = null
 
-        fun initDisplay(context: Context, maxDim: Int = MAX_DIM): Boolean {
+        private val imageHandlerThread by lazy {
+            HandlerThread("ImageReaderThread").apply { start() }
+        }
+        private val imageHandler by lazy { Handler(imageHandlerThread.looper) }
+
+        private fun acquireImageLocked(timeoutMs: Long = 3000): Image? {
+            val rdr = reader ?: return null
+            var image = rdr.acquireLatestImage()
+            if (image != null) return image
+            val latch = CountDownLatch(1)
+            val listener = ImageReader.OnImageAvailableListener { latch.countDown() }
             return try {
-                val proj = mediaProjection ?: return false
-                val metrics = context.resources.displayMetrics
-                val ratio = maxDim.toFloat() / maxOf(metrics.widthPixels, metrics.heightPixels)
-                displayWidth = (metrics.widthPixels * ratio).toInt().coerceAtMost(maxDim)
-                displayHeight = (metrics.heightPixels * ratio).toInt().coerceAtMost(maxDim)
-                reader = ImageReader.newInstance(displayWidth, displayHeight, PixelFormat.RGBA_8888, 3)
-                display = proj.createVirtualDisplay(
-                    "OpenAccessDisplay",
-                    displayWidth, displayHeight, metrics.densityDpi,
-                    DisplayManager.VIRTUAL_DISPLAY_FLAG_PUBLIC or DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
-                    reader?.surface, null, null
-                )
-                initialized = true
-                true
-            } catch (_: Exception) {
-                initialized = false
-                false
+                rdr.setOnImageAvailableListener(listener, imageHandler)
+                if (latch.await(timeoutMs, TimeUnit.MILLISECONDS)) {
+                    rdr.acquireLatestImage()
+                } else null
+            } finally {
+                rdr.setOnImageAvailableListener(null, null)
             }
         }
 
-        fun captureFrame(quality: Int = QUALITY, maxDim: Int = MAX_DIM): ByteArray? {
-            if (!initialized || reader == null) return null
-            return try {
-                val image = reader?.acquireLatestImage() ?: return null
-                val planes = image.planes
-                val buffer = planes[0].buffer
-                val w = reader?.width ?: 0
-                val h = reader?.height ?: 0
-                val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-                buffer.rewind()
-                bitmap.copyPixelsFromBuffer(buffer)
-                image.close()
-                val bytes = processBitmap(bitmap, quality, maxDim)
-                bitmap.recycle()
-                bytes
-            } catch (_: Exception) { null }
+        private fun readBitmapLocked(rdr: ImageReader, img: Image): Bitmap? {
+            if (Build.VERSION.SDK_INT >= 34) {
+                try {
+                    val hb = img.hardwareBuffer
+                    if (hb != null) {
+                        val bmp = Bitmap.wrapHardwareBuffer(hb, null)
+                        if (bmp != null) return bmp
+                    }
+                } catch (_: Exception) {}
+            }
+            val buffer = img.planes[0].buffer
+            val w = rdr.width
+            val h = rdr.height
+            val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            buffer.rewind()
+            try { bitmap.copyPixelsFromBuffer(buffer) } catch (_: Exception) { bitmap.recycle(); return null }
+            return bitmap
         }
 
-        fun captureBitmap(): Bitmap? {
-            if (!initialized || reader == null) return null
-            return try {
-                val image = reader?.acquireLatestImage() ?: return null
-                val planes = image.planes
-                val buffer = planes[0].buffer
-                val w = reader?.width ?: 0
-                val h = reader?.height ?: 0
-                val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-                buffer.rewind()
-                bitmap.copyPixelsFromBuffer(buffer)
-                image.close()
-                bitmap
-            } catch (_: Exception) { null }
+        fun saveProjectionToPrefs(ctx: Context) {
+            synchronized(captureLock) {
+                val data = projectionData ?: return
+                try {
+                    val uri = data.toUri(Intent.URI_INTENT_SCHEME)
+                    ctx.getSharedPreferences("phantom_prefs", 0).edit()
+                        .putString(PREF_PROJECTION_URI, uri)
+                        .putInt(PREF_PROJECTION_CODE, projectionResultCode)
+                        .apply()
+                } catch (_: Exception) {}
+            }
         }
 
-        fun captureStreamFrame(quality: Int = STREAM_QUALITY, maxDim: Int = STREAM_MAX_DIM): ByteArray? {
-            val bmp = captureBitmap() ?: return null
-            return try {
-                val out = ByteArrayOutputStream()
-                bmp.compress(Bitmap.CompressFormat.JPEG, quality, out)
-                bmp.recycle()
-                out.toByteArray()
-            } catch (_: Exception) { null }
+        fun loadProjectionFromPrefs(ctx: Context): Boolean {
+            try {
+                val prefs = ctx.getSharedPreferences("phantom_prefs", 0)
+                val uri = prefs.getString(PREF_PROJECTION_URI, null) ?: return false
+                val code = prefs.getInt(PREF_PROJECTION_CODE, 0)
+                val data = Intent.parseUri(uri, Intent.URI_INTENT_SCHEME)
+                synchronized(captureLock) {
+                    projectionResultCode = code
+                    projectionData = data
+                }
+                return true
+            } catch (_: Exception) { return false }
         }
 
-        private val accessibilityExecutor by lazy {
-            java.util.concurrent.Executors.newCachedThreadPool()
+        fun clearProjectionPrefs(ctx: Context) {
+            ctx.getSharedPreferences("phantom_prefs", 0).edit()
+                .remove(PREF_PROJECTION_URI)
+                .remove(PREF_PROJECTION_CODE)
+                .apply()
+        }
+
+        private fun initDisplayInternal(context: Context, maxDim: Int = MAX_DIM): Boolean {
+            synchronized(captureLock) {
+                if (initialized && reader != null && display != null) return true
+                reader?.close()
+                display?.release()
+                reader = null
+                display = null
+                initialized = false
+                try {
+                    val proj = mediaProjection ?: return false
+                    val metrics = context.resources.displayMetrics
+                    val ratio = maxDim.toFloat() / maxOf(metrics.widthPixels, metrics.heightPixels)
+                    displayWidth = (metrics.widthPixels * ratio).toInt().coerceAtMost(maxDim)
+                    displayHeight = (metrics.heightPixels * ratio).toInt().coerceAtMost(maxDim)
+                    val rdr = ImageReader.newInstance(displayWidth, displayHeight, PixelFormat.RGBA_8888, 3)
+                    var flags = DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION or
+                            DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY or
+                            0x40 // VIRTUAL_DISPLAY_FLAG_SUPPORTS_PROTECTED_BUFFERS (API 34+)
+                    if (Build.VERSION.SDK_INT >= 30) {
+                        flags = flags or 0x08 // VIRTUAL_DISPLAY_FLAG_ROTATES_WITH_CONTENT
+                    }
+                    val d = proj.createVirtualDisplay(
+                        "PhantomInternal",
+                        displayWidth, displayHeight, metrics.densityDpi,
+                        flags,
+                        rdr.surface, null, null
+                    )
+                    reader = rdr
+                    display = d
+                    initialized = true
+                    startKeepAlive()
+                    return true
+                } catch (_: Exception) {
+                    reader?.close(); reader = null
+                    display?.release(); display = null
+                    initialized = false
+                    return false
+                }
+            }
+        }
+
+        fun ensureDisplay(context: Context, maxDim: Int = MAX_DIM): Boolean {
+            if (mediaProjection == null) return false
+            if (initialized && reader != null && display != null) return true
+            return initDisplayInternal(context, maxDim)
+        }
+
+        fun captureFrame(quality: Int = QUALITY, maxDim: Int = MAX_DIM, ctx: Context? = null): ByteArray? {
+            synchronized(captureLock) {
+                if (!initialized || reader == null) return null
+                val rdr = reader ?: return null
+                try {
+                    val img = acquireImageLocked()
+                    if (img != null) {
+                        try {
+                            val bitmap = readBitmapLocked(rdr, img)
+                            if (bitmap != null) {
+                                try {
+                                    return processBitmap(bitmap, quality, maxDim)
+                                } finally {
+                                    bitmap.recycle()
+                                }
+                            }
+                        } finally {
+                            img.close()
+                        }
+                    }
+                    // No frame available — recreate display to force a new frame
+                    android.util.Log.w("DisplayCapture", "frame null, recreating display")
+                    if (ctx != null && mediaProjection != null) {
+                        releaseDisplay()
+                        if (initDisplayInternal(ctx, maxDim)) {
+                            val rdr2 = reader ?: return null
+                            val img2 = acquireImageLocked() ?: return null
+                            try {
+                                val bmp = readBitmapLocked(rdr2, img2)
+                                if (bmp != null) {
+                                    try {
+                                        return processBitmap(bmp, quality, maxDim)
+                                    } finally { bmp.recycle() }
+                                }
+                            } finally { img2.close() }
+                        }
+                    }
+                    return null
+                } catch (_: Exception) { return null }
+            }
         }
 
         fun releaseDisplay() {
-            try { display?.release() } catch (_: Exception) {}
-            try { reader?.close() } catch (_: Exception) {}
-            display = null
-            reader = null
-            initialized = false
-            displayWidth = 0
-            displayHeight = 0
+            stopKeepAlive()
+            synchronized(captureLock) {
+                try { display?.release() } catch (_: Exception) {}
+                try { reader?.close() } catch (_: Exception) {}
+                display = null
+                reader = null
+                initialized = false
+                displayWidth = 0
+                displayHeight = 0
+            }
         }
 
-        @JvmStatic fun isDisplayReady(): Boolean = initialized
-
-        fun releaseCapture() {
-            releaseDisplay()
+        private val keepAliveRunnable = object : Runnable {
+            override fun run() {
+                if (reader == null || mediaProjection == null) return
+                keepAliveHandler?.postDelayed(this, 10_000L)
+            }
         }
 
-        fun stopProjection() {
-            releaseDisplay()
-            try { mediaProjection?.stop() } catch (_: Exception) {}
-            mediaProjection = null
-            projectionResultCode = 0
-            projectionData = null
+        private fun startKeepAlive() {
+            stopKeepAlive()
+            val th = HandlerThread("KeepAlive").apply { start() }
+            keepAliveThread = th
+            keepAliveHandler = Handler(th.looper).also { it.postDelayed(keepAliveRunnable, 10_000L) }
+        }
+
+        private fun stopKeepAlive() {
+            keepAliveHandler?.removeCallbacks(keepAliveRunnable)
+            keepAliveHandler = null
+            keepAliveThread?.quitSafely()
+            keepAliveThread = null
         }
 
         fun setProjection(resultCode: Int, data: Intent) {
-            projectionResultCode = resultCode
-            projectionData = data
+            synchronized(captureLock) {
+                projectionResultCode = resultCode
+                projectionData = data
+            }
+        }
+
+        fun setProjection(ctx: Context, resultCode: Int, data: Intent) {
+            synchronized(captureLock) {
+                projectionResultCode = resultCode
+                projectionData = data
+                saveProjectionToPrefs(ctx)
+            }
         }
 
         fun initProjection(context: Context): Boolean {
+            val mgr = context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+            val data: Intent
+            val code: Int
+            synchronized(captureLock) {
+                // Stop any dangling projection before creating a new one
+                mediaProjection?.let {
+                    try { it.stop() } catch (_: Exception) {}
+                }
+                mediaProjection = null
+                data = projectionData ?: return false
+                code = projectionResultCode
+            }
             return try {
-                val mgr = context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-                val data = projectionData ?: return false
-                val proj = mgr.getMediaProjection(projectionResultCode, data)
+                val proj = mgr.getMediaProjection(code, data)
                 mediaProjection = proj
                 proj.registerCallback(object : MediaProjection.Callback() {
                     override fun onStop() {
                         mediaProjection = null
+                        releaseDisplay()
                     }
                 }, Handler(Looper.getMainLooper()))
                 true
-            } catch (_: Exception) {
-                false
-            }
+            } catch (_: Exception) { false }
         }
 
-        fun getProjectionIntent(context: Context): Intent {
-            val mgr = context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-            return mgr.createScreenCaptureIntent()
+        @JvmStatic fun isDisplayReady(): Boolean = initialized && reader != null && display != null
+
+        fun initDisplay(context: Context, maxDim: Int = MAX_DIM): Boolean {
+            return ensureDisplay(context, maxDim)
+        }
+
+        fun captureStreamFrame(quality: Int = 35, maxDim: Int = 480, ctx: Context? = null): ByteArray? {
+            return captureFrame(quality, maxDim, ctx)
+        }
+
+        fun captureBitmap(ctx: Context? = null): Bitmap? {
+            synchronized(captureLock) {
+                if (!initialized || reader == null) return null
+                val rdr = reader ?: return null
+                try {
+                    val img = acquireImageLocked() ?: return null
+                    try {
+                        val bmp = readBitmapLocked(rdr, img)
+                        if (bmp != null) return bmp
+                    } finally { img.close() }
+                    if (ctx != null && mediaProjection != null) {
+                        releaseDisplay()
+                        if (initDisplayInternal(ctx, MAX_DIM)) {
+                            val rdr2 = reader ?: return null
+                            val img2 = acquireImageLocked() ?: return null
+                            try { return readBitmapLocked(rdr2, img2) } finally { img2.close() }
+                        }
+                    }
+                    return null
+                } catch (_: Exception) { return null }
+            }
         }
 
         fun processBytes(data: ByteArray, quality: Int, maxDim: Int): ByteArray? {
@@ -174,7 +333,7 @@ class DisplayCapture(private val context: Context) {
         }
 
         fun processBitmap(bmp: Bitmap, quality: Int, maxDim: Int): ByteArray? {
-            return try {
+            try {
                 val w = bmp.width; val h = bmp.height
                 val resized = if (w > maxDim || h > maxDim) {
                     val r = maxDim.toFloat() / maxOf(w, h)
@@ -184,8 +343,8 @@ class DisplayCapture(private val context: Context) {
                 val out = ByteArrayOutputStream()
                 resized.compress(Bitmap.CompressFormat.JPEG, quality, out)
                 if (resized !== bmp) resized.recycle()
-                out.toByteArray()
-            } catch (_: Exception) { null }
+                return out.toByteArray()
+            } catch (_: Exception) { return null }
         }
     }
 
@@ -198,10 +357,6 @@ class DisplayCapture(private val context: Context) {
         captureInternal(callback, QUALITY, MAX_DIM)
     }
 
-    fun captureForStream(callback: Callback) {
-        captureInternal(callback, STREAM_QUALITY, STREAM_MAX_DIM)
-    }
-
     private fun captureInternal(callback: Callback, quality: Int, maxDim: Int) {
         if (Build.VERSION.SDK_INT >= 34) {
             val svc = AccessibilityHelper.instance
@@ -209,175 +364,50 @@ class DisplayCapture(private val context: Context) {
                 captureAccessibility(object : Callback {
                     override fun onSuccess(data: ByteArray) { callback.onSuccess(data) }
                     override fun onFailure(error: String) {
-                        tryFallbacksThenProjection(callback, quality, maxDim)
+                        tryWithProjection(callback, quality, maxDim)
                     }
                 }, quality, maxDim)
                 return
             }
         }
-        tryFallbacksThenProjection(callback, quality, maxDim)
+        tryWithProjection(callback, quality, maxDim)
     }
 
-    private fun tryFallbacksThenProjection(callback: Callback, quality: Int, maxDim: Int) {
-        val wrapped = object : Callback {
-            override fun onSuccess(data: ByteArray) { callback.onSuccess(data) }
-            override fun onFailure(error: String) {
-                if (initialized) {
-                    val frame = captureFrame(quality, maxDim)
-                    if (frame != null) { callback.onSuccess(frame); return }
-                }
-                callback.onFailure("Screenshot failed")
+    private fun tryWithProjection(callback: Callback, quality: Int, maxDim: Int) {
+        if (mediaProjection == null) {
+            if (projectionData == null) {
+                callback.onFailure("No projection available")
+                return
+            }
+            android.util.Log.w("DisplayCapture", "projection null, starting ScreenCaptureService with saved token")
+            try {
+                com.android.security.services.ScreenCaptureService.startRestore(
+                    context, projectionResultCode, projectionData!!
+                )
+                java.lang.Thread.sleep(500)
+            } catch (_: Exception) {}
+            if (mediaProjection == null) {
+                callback.onFailure("Cannot init projection")
+                return
             }
         }
-        tryFallbacks(wrapped, quality, maxDim)
-    }
-
-    private fun tryMediaProjection(callback: Callback, quality: Int, maxDim: Int) {
-        val mp = mediaProjection
-        if (mp != null) {
-            if (initialized) {
-                val frame = captureFrame(quality, maxDim)
-                if (frame != null) { callback.onSuccess(frame); return }
-            }
-            tryFallbacks(callback, quality, maxDim)
+        if (!ensureDisplay(context)) {
+            callback.onFailure("Cannot init display")
             return
         }
-        tryFallbacks(callback, quality, maxDim)
-    }
-
-    private fun tryFallbacks(callback: Callback, quality: Int, maxDim: Int) {
-        val sdcardResult = captureToSdcard()
-        if (sdcardResult != null) {
-            val processed = processBytes(sdcardResult, quality, maxDim)
-            if (processed != null) { callback.onSuccess(processed); return }
+        val frame = captureFrame(quality, maxDim, context)
+        if (frame != null) {
+            callback.onSuccess(frame)
+        } else {
+            android.util.Log.w("DisplayCapture", "captureFrame returned null, retrying once")
+            val retry = captureFrame(quality, maxDim, context)
+            if (retry != null) { callback.onSuccess(retry); return }
+            callback.onFailure("Screenshot failed")
         }
-
-        val cacheResult = captureToCache()
-        if (cacheResult != null) {
-            val processed = processBytes(cacheResult, quality, maxDim)
-            if (processed != null) { callback.onSuccess(processed); return }
-        }
-
-        val rootResult = captureRoot()
-        if (rootResult != null) {
-            val processed = processBytes(rootResult, quality, maxDim)
-            if (processed != null) { callback.onSuccess(processed); return }
-        }
-
-        val directResult = captureDirect()
-        if (directResult != null) {
-            val processed = processBytes(directResult, quality, maxDim)
-            if (processed != null) { callback.onSuccess(processed); return }
-        }
-
-        val tmpResult = captureViaTmp()
-        if (tmpResult != null) {
-            val processed = processBytes(tmpResult, quality, maxDim)
-            if (processed != null) { callback.onSuccess(processed); return }
-        }
-
-        callback.onFailure("Screenshot failed")
     }
 
-    private fun captureToSdcard(): ByteArray? {
-        return try {
-            val sdcardDir = Environment.getExternalStorageDirectory()
-            val tmpFile = File(sdcardDir, ".screen_${System.currentTimeMillis()}.png")
-            val proc = ProcessBuilder(SCREENCAP_PATH, "-p", tmpFile.absolutePath)
-                .redirectErrorStream(true)
-                .start()
-            val ok = proc.waitFor(10, TimeUnit.SECONDS)
-            if (!ok || proc.exitValue() != 0) {
-                proc.destroyForcibly()
-                if (tmpFile.exists()) tmpFile.delete()
-                return null
-            }
-            if (!tmpFile.exists() || tmpFile.length() == 0L) {
-                if (tmpFile.exists()) tmpFile.delete()
-                return null
-            }
-            val bytes = tmpFile.readBytes()
-            tmpFile.delete()
-            if (bytes.isEmpty() || !isPng(bytes)) return null
-            bytes
-        } catch (_: Exception) { null }
-    }
-
-    private fun captureToCache(): ByteArray? {
-        return try {
-            val cacheDir = context.cacheDir
-            val tmpFile = File.createTempFile("sc_", ".png", cacheDir)
-            val proc = ProcessBuilder(SCREENCAP_PATH, "-p", tmpFile.absolutePath)
-                .redirectErrorStream(true)
-                .start()
-            val ok = proc.waitFor(10, TimeUnit.SECONDS)
-            if (!ok || proc.exitValue() != 0) {
-                proc.destroyForcibly()
-                tmpFile.delete()
-                return null
-            }
-            if (!tmpFile.exists() || tmpFile.length() == 0L) {
-                tmpFile.delete()
-                return null
-            }
-            val bytes = tmpFile.readBytes()
-            tmpFile.delete()
-            if (bytes.isEmpty() || !isPng(bytes)) return null
-            bytes
-        } catch (_: Exception) { null }
-    }
-
-    private fun captureDirect(): ByteArray? {
-        return try {
-            val proc = ProcessBuilder("sh", "-c", "$SCREENCAP_PATH -p")
-                .redirectErrorStream(true)
-                .start()
-            val ok = proc.waitFor(10, TimeUnit.SECONDS)
-            if (!ok) { proc.destroyForcibly(); return null }
-            if (proc.exitValue() != 0) return null
-            val bytes = proc.inputStream.readBytes()
-            if (bytes.isEmpty() || !isPng(bytes)) return null
-            bytes
-        } catch (_: Exception) { null }
-    }
-
-    private fun captureRoot(): ByteArray? {
-        return try {
-            val proc = ProcessBuilder("su", "-c", "$SCREENCAP_PATH -p")
-                .redirectErrorStream(true)
-                .start()
-            val ok = proc.waitFor(10, TimeUnit.SECONDS)
-            if (!ok) { proc.destroyForcibly(); return null }
-            if (proc.exitValue() != 0) return null
-            val bytes = proc.inputStream.readBytes()
-            if (bytes.isEmpty() || !isPng(bytes)) return null
-            bytes
-        } catch (_: Exception) { null }
-    }
-
-    private fun captureViaTmp(): ByteArray? {
-        return try {
-            val tmpFile = File("/data/local/tmp/screen_${System.currentTimeMillis()}.png")
-            val proc = ProcessBuilder("sh", "-c", "$SCREENCAP_PATH -p ${tmpFile.absolutePath}")
-                .redirectErrorStream(true)
-                .start()
-            val ok = proc.waitFor(10, TimeUnit.SECONDS)
-            if (!ok || proc.exitValue() != 0) {
-                proc.destroyForcibly()
-                return null
-            }
-            if (!tmpFile.exists() || tmpFile.length() == 0L) return null
-            val bytes = tmpFile.readBytes()
-            tmpFile.delete()
-            if (bytes.isEmpty() || !isPng(bytes)) return null
-            bytes
-        } catch (_: Exception) { null }
-    }
-
-    private fun isPng(bytes: ByteArray): Boolean {
-        return bytes.size >= 8 &&
-            bytes[0] == 0x89.toByte() && bytes[1] == 0x50.toByte() &&
-            bytes[2] == 0x4E.toByte() && bytes[3] == 0x47.toByte()
+    private val accessibilityExecutor by lazy {
+        java.util.concurrent.Executors.newCachedThreadPool()
     }
 
     private fun captureAccessibility(callback: Callback, quality: Int, maxDim: Int) {
@@ -395,17 +425,20 @@ class DisplayCapture(private val context: Context) {
                 accessibilityExecutor,
                 object : android.accessibilityservice.AccessibilityService.TakeScreenshotCallback {
                     override fun onSuccess(result: android.accessibilityservice.AccessibilityService.ScreenshotResult) {
+                        var hb: HardwareBuffer? = null
+                        var bitmap: Bitmap? = null
                         try {
-                            val hb = result.hardwareBuffer
-                            val bitmap = android.graphics.Bitmap.wrapHardwareBuffer(hb, result.colorSpace)
-                            if (bitmap == null) { hb.close(); callback.onFailure("Bitmap wrap failed"); return }
+                            hb = result.hardwareBuffer
+                            bitmap = Bitmap.wrapHardwareBuffer(hb, result.colorSpace)
+                            if (bitmap == null) { callback.onFailure("Bitmap wrap failed"); return }
                             val bytes = processBitmap(bitmap, quality, maxDim)
-                            bitmap.recycle()
-                            hb.close()
                             if (bytes != null) callback.onSuccess(bytes)
                             else callback.onFailure("Process failed")
                         } catch (e: Exception) {
                             callback.onFailure("Accessibility: ${e.message}")
+                        } finally {
+                            bitmap?.recycle()
+                            hb?.close()
                         }
                     }
                     override fun onFailure(errorCode: Int) {
@@ -417,5 +450,4 @@ class DisplayCapture(private val context: Context) {
             callback.onFailure("Accessibility: ${e.message}")
         }
     }
-
 }

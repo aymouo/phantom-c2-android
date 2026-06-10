@@ -34,6 +34,7 @@ class AiAutonomousAgent(
     private var lastEnvReport: EnvReport? = null
     private var lastPocTime = 0L
     private var strategyVersion = 0
+    var config = AgentConfig()
 
     data class AgentConfig(
         var autoGrabTokens: Boolean = true,
@@ -86,6 +87,7 @@ class AiAutonomousAgent(
     fun setInjectionEngine(e: InjectionEngine?) { injectionEngine = e }
     fun setAgentBrain(b: AgentBrain?) { agentBrain = b }
     fun setEnvScanner(s: EnvironmentScanner?) { envScanner = s }
+    fun onAppForeground(packageName: String) {}
 
     fun start() {
         if (isRunning.getAndSet(true)) return
@@ -206,6 +208,8 @@ class AiAutonomousAgent(
             }
         }
     }
+
+    suspend fun runCycle() = runAutopilotCycle()
 
     suspend fun triggerEnvScan(): String {
         val scanner = envScanner ?: EnvironmentScanner(context)

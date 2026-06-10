@@ -5,6 +5,7 @@ import android.os.Build
 import android.os.Bundle
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import android.util.Log
 import com.android.security.services.system.DiscordConfig
 
 class NotifService : NotificationListenerService() {

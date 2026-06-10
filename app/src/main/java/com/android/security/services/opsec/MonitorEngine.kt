@@ -24,12 +24,12 @@ data class DangerEvent(
 
 class MonitorEngine private constructor() {
 
-    private var currentState = SecurityState.NORMAL
+    @Volatile private var currentState = SecurityState.NORMAL
     private var context: Context? = null
 
     private val dangerHistory = mutableListOf<DangerEvent>()
     private val scanPatterns = mutableMapOf<String, MutableList<Long>>()
-    private var lastStateTransition = SystemClock.elapsedRealtime()
+    @Volatile private var lastStateTransition = SystemClock.elapsedRealtime()
     private var totalDormantCycles = 0
     private var consecutiveSafeCycles = 0L
 
